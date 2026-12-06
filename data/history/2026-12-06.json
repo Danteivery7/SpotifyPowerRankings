@@ -1,0 +1,1964 @@
+{
+  "editionLabel": "Week ending Dec 6, 2026",
+  "cutoffLabel": "Dec 6, 2026 · 9:00 AM ET",
+  "updatedLabel": "Dec 6, 2026 · 4:45 PM ET",
+  "sourceStatus": "stats.fm verified",
+  "cutoffIso": "2026-12-06T09:00:00-05:00",
+  "allTimeStartIso": "2020-11-01T00:00:00-04:00",
+  "isPreview": false,
+  "charts": {
+    "songs": {
+      "week": {
+        "rangeLabel": "Nov 29, 9:00 AM — Dec 6, 9:00 AM ET",
+        "trajectoryMethod": "DAILY LISTENING · CLOSED WEEK",
+        "items": [
+          {
+            "id": "300468",
+            "name": "Fun (feat. Chris Brown)",
+            "artist": "Pitbull, Chris Brown",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab6742d3000053b751444b7a19ba9117932e645a",
+            "plays": 3,
+            "playedMs": 606741,
+            "sourceRank": 2,
+            "powerScore": 87.291,
+            "activeDays": 2,
+            "trajectory": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              1
+            ],
+            "trajectoryDelta": 100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 1,
+            "previousRank": null,
+            "peakRank": 1,
+            "chartTenure": "BASELINE"
+          },
+          {
+            "id": "185820",
+            "name": "Whistle",
+            "artist": "Flo Rida",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/49/d5/e9/49d5e956-ead2-14a0-171f-bcf134a8c2dc/075679961396.jpg/768x768bb.jpg",
+            "plays": 3,
+            "playedMs": 673959,
+            "sourceRank": 1,
+            "powerScore": 87.063,
+            "activeDays": 2,
+            "trajectory": [
+              2,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 2,
+            "previousRank": null,
+            "peakRank": 2,
+            "chartTenure": "BASELINE"
+          },
+          {
+            "id": "1489480",
+            "name": "Ordinary Life",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/92/bb/b592bb72-52e3-e756-9b26-9f56d08f47ab/16UMGIM67864.rgb.jpg/768x768bb.jpg",
+            "plays": 3,
+            "playedMs": 665760,
+            "sourceRank": 3,
+            "powerScore": 86.185,
+            "activeDays": 3,
+            "trajectory": [
+              1,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 3,
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "4 WKS"
+          },
+          {
+            "id": "369065595",
+            "name": "Blood In Your Eyes (from GTAVI: The Album)",
+            "artist": "Tove Lo",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/cf/e6/99/cfe699ff-fb91-c69c-5665-1161ccfdef0a/075679550101.jpg/768x768bb.jpg",
+            "plays": 3,
+            "playedMs": 483657,
+            "sourceRank": 4,
+            "powerScore": 81.416,
+            "activeDays": 2,
+            "trajectory": [
+              0,
+              0,
+              0,
+              2,
+              0,
+              1,
+              0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 4,
+            "previousRank": null,
+            "peakRank": 3,
+            "chartTenure": "2 WKS"
+          },
+          {
+            "id": "4939",
+            "name": "Wake Me Up",
+            "artist": "Avicii",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab6742d3000053b7166800e04666d1bc0d2f5b87",
+            "plays": 2,
+            "playedMs": 494852,
+            "sourceRank": 5,
+            "powerScore": 62.542,
+            "activeDays": 2,
+            "trajectory": [
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 5,
+            "previousRank": null,
+            "peakRank": 5,
+            "chartTenure": "BASELINE"
+          }
+        ],
+        "analysis": {
+          "headline": "Fun (feat. Chris Brown) controls the No. 1 position.",
+          "writeup": "Fun (feat. Chris Brown) leads the song rankings using the complete completed week scoring scope with 3 plays. Ordinary Life records the largest decline at 2 positions. The lead is narrow at 0.2 Power Score points.",
+          "leader": "Fun (feat. Chris Brown)",
+          "biggestMove": "Stable board",
+          "closestRace": "0.2 PTS"
+        }
+      },
+      "month": {
+        "rangeLabel": "Nov 8, 9:00 AM — Dec 6, 9:00 AM ET",
+        "trajectoryMethod": "FOUR COMPLETED CHART WEEKS",
+        "items": [
+          {
+            "id": "1489480",
+            "name": "Ordinary Life",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/92/bb/b592bb72-52e3-e756-9b26-9f56d08f47ab/16UMGIM67864.rgb.jpg/768x768bb.jpg",
+            "plays": 14,
+            "playedMs": 3106880,
+            "sourceRank": 1,
+            "powerScore": 88.422,
+            "activeDays": 12,
+            "trajectory": [
+              3.0,
+              3.0,
+              5.0,
+              3.0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 1,
+            "previousRank": null,
+            "peakRank": 1,
+            "chartTenure": "3 WKS"
+          },
+          {
+            "id": "367708987",
+            "name": "Flower In A Hurricane [from GTAVI]",
+            "artist": "Justice, Tame Impala, SZA, King Gizzard & The Lizard Wizard",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/af/23/54/af235448-23b3-a3bf-0738-87f6c44a4bbc/5056556187486_cover.jpg/768x768bb.jpg",
+            "plays": 14,
+            "playedMs": 3147274,
+            "sourceRank": 2,
+            "powerScore": 85.223,
+            "activeDays": 8,
+            "trajectory": [
+              1.0,
+              10.0,
+              2.0,
+              1.0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 2,
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "5 WKS"
+          },
+          {
+            "id": "102051",
+            "name": "Five More Hours",
+            "artist": "Chris Brown, Deorro",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab67616d0000b27329409ca87220ac083d04c6fe",
+            "plays": 12,
+            "playedMs": 2543700,
+            "sourceRank": 3,
+            "powerScore": 73.486,
+            "activeDays": 9,
+            "trajectory": [
+              3.0,
+              5.0,
+              3.0,
+              1.0
+            ],
+            "trajectoryDelta": -66.7,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 3,
+            "previousRank": null,
+            "peakRank": 3,
+            "chartTenure": "3 WKS"
+          },
+          {
+            "id": "32952",
+            "name": "The Hills",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/93/4e/0a/934e0a15-e6f3-5e26-6593-93ecf65a82cf/15UMGIM58633.rgb.jpg/768x768bb.jpg",
+            "plays": 11,
+            "playedMs": 2664783,
+            "sourceRank": 4,
+            "powerScore": 67.291,
+            "activeDays": 6,
+            "trajectory": [
+              8.0,
+              2.0,
+              1.0,
+              0.0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 4,
+            "previousRank": 11,
+            "peakRank": 2,
+            "chartTenure": "10 WKS"
+          },
+          {
+            "id": "1004883",
+            "name": "Better",
+            "artist": "Khalid",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/70/c3/11/70c31139-ab7e-5f4b-fe0f-c28060334f8f/734439079916_cover.jpg/768x768bb.jpg",
+            "plays": 9,
+            "playedMs": 2063238,
+            "sourceRank": 5,
+            "powerScore": 57.74,
+            "activeDays": 7,
+            "trajectory": [
+              3.0,
+              0.0,
+              4.0,
+              2.0
+            ],
+            "trajectoryDelta": -33.3,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 5,
+            "previousRank": null,
+            "peakRank": 5,
+            "chartTenure": "BASELINE"
+          }
+        ],
+        "analysis": {
+          "headline": "Ordinary Life controls the No. 1 position.",
+          "writeup": "Ordinary Life leads the song rankings using the complete completed four-week period scoring scope with 14 plays. The Hills makes the strongest rise, gaining 7 positions. Flower In A Hurricane [from GTAVI] records the largest decline at 1 positions. The lead is narrow at 3.2 Power Score points.",
+          "leader": "Ordinary Life",
+          "biggestMove": "The Hills +7",
+          "closestRace": "3.2 PTS"
+        }
+      },
+      "year": {
+        "rangeLabel": "Jan 1, 12:00 AM — Dec 6, 9:00 AM ET · COMPARED WITH PRIOR SUNDAY CUMULATIVE",
+        "trajectoryMethod": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+        "items": [
+          {
+            "id": "32952",
+            "name": "The Hills",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/93/4e/0a/934e0a15-e6f3-5e26-6593-93ecf65a82cf/15UMGIM58633.rgb.jpg/768x768bb.jpg",
+            "plays": 90,
+            "playedMs": 20910120,
+            "sourceRank": 1,
+            "powerScore": 96.878,
+            "activeDays": null,
+            "rank": 1,
+            "trajectory": [
+              28.721,
+              36.353,
+              40.768,
+              48.472,
+              48.472,
+              51.835,
+              69.696,
+              80.915,
+              87.647,
+              100.0
+            ],
+            "trajectoryDelta": 12.35,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "14 EDITIONS"
+          },
+          {
+            "id": "1489480",
+            "name": "Ordinary Life",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/92/bb/b592bb72-52e3-e756-9b26-9f56d08f47ab/16UMGIM67864.rgb.jpg/768x768bb.jpg",
+            "plays": 88,
+            "playedMs": 18432480,
+            "sourceRank": 2,
+            "powerScore": 92.619,
+            "activeDays": null,
+            "rank": 2,
+            "trajectory": [
+              30.276,
+              37.082,
+              42.735,
+              58.653,
+              58.653,
+              62.056,
+              75.895,
+              79.298,
+              82.701,
+              100.0
+            ],
+            "trajectoryDelta": 17.3,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "13 EDITIONS"
+          },
+          {
+            "id": "4075081",
+            "name": "I Love",
+            "artist": "Joyner Lucas",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/3e/f6/62/3ef6628c-2baf-4a73-3c28-afe3809acaca/195081352718.jpg/768x768bb.jpg",
+            "plays": 83,
+            "playedMs": 16533520,
+            "sourceRank": 4,
+            "powerScore": 86.465,
+            "activeDays": null,
+            "rank": 3,
+            "trajectory": [
+              16.825,
+              27.498,
+              42.062,
+              63.681,
+              63.681,
+              68.52,
+              86.748,
+              93.939,
+              97.558,
+              100.0
+            ],
+            "trajectoryDelta": 2.44,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 3,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "310479262",
+            "name": "Cry For Me",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/49/9b/6e/499b6e2d-648f-1a4e-31b8-fb7f06a8123c/25UMGIM09490.rgb.jpg/768x768bb.jpg",
+            "plays": 82,
+            "playedMs": 16319208,
+            "sourceRank": 5,
+            "powerScore": 85.408,
+            "activeDays": null,
+            "rank": 4,
+            "trajectory": [
+              17.066,
+              38.642,
+              53.24,
+              63.009,
+              63.009,
+              65.525,
+              79.94,
+              84.972,
+              94.968,
+              100.0
+            ],
+            "trajectoryDelta": 5.03,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 4,
+            "peakRank": 4,
+            "chartTenure": "5 EDITIONS"
+          },
+          {
+            "id": "351243365",
+            "name": "GTA 6",
+            "artist": "Joyner Lucas",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab67616d0000b2739f9a62ad8c141930d99e68bf",
+            "plays": 85,
+            "playedMs": 13500851,
+            "sourceRank": 3,
+            "powerScore": 84.959,
+            "activeDays": null,
+            "rank": 5,
+            "trajectory": [
+              0.0,
+              0.0,
+              21.109,
+              56.276,
+              56.276,
+              65.826,
+              79.973,
+              83.466,
+              96.419,
+              100.0
+            ],
+            "trajectoryDelta": 3.58,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 5,
+            "peakRank": 3,
+            "chartTenure": "7 EDITIONS"
+          }
+        ],
+        "analysis": {
+          "headline": "The Hills controls the No. 1 position.",
+          "writeup": "The Hills leads the song rankings using the complete calendar-year scoring scope with 90 plays. The lead is narrow at 4.3 Power Score points.",
+          "leader": "The Hills",
+          "biggestMove": "Stable board",
+          "closestRace": "4.3 PTS"
+        }
+      },
+      "allTime": {
+        "rangeLabel": "Nov 1, 12:00 AM — Dec 6, 9:00 AM ET · COMPARED WITH PRIOR SUNDAY CUMULATIVE",
+        "trajectoryMethod": "CUMULATIVE LIFETIME TRAJECTORY",
+        "items": [
+          {
+            "id": "25656590",
+            "name": "Sacrifice",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab6742d3000053b7adbdf36af31e2ccfdeca8c03",
+            "plays": 1166,
+            "playedMs": 203806109,
+            "sourceRank": 1,
+            "powerScore": 96.671,
+            "activeDays": null,
+            "rank": 1,
+            "trajectory": [
+              0.0,
+              2.672,
+              35.327,
+              65.766,
+              79.982,
+              85.16,
+              85.86,
+              93.035,
+              97.439,
+              100.0
+            ],
+            "trajectoryDelta": 2.56,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "555740",
+            "name": "Starboy",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab67616d0000b273981de8f22f187426f261bbe7",
+            "plays": 994,
+            "playedMs": 206039230,
+            "sourceRank": 2,
+            "powerScore": 85.845,
+            "activeDays": null,
+            "rank": 2,
+            "trajectory": [
+              0.0,
+              9.697,
+              24.515,
+              43.223,
+              59.91,
+              74.119,
+              83.505,
+              91.261,
+              100.0,
+              100.0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "1005952",
+            "name": "Take My Breath",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/97/61/e4/9761e411-fdbe-6db1-1f84-db91b024f0d2/21UMGIM80549.rgb.jpg/768x768bb.jpg",
+            "plays": 849,
+            "playedMs": 228104021,
+            "sourceRank": 3,
+            "powerScore": 78.864,
+            "activeDays": null,
+            "rank": 3,
+            "trajectory": [
+              0.0,
+              10.643,
+              29.758,
+              49.358,
+              59.906,
+              75.092,
+              80.385,
+              89.758,
+              95.884,
+              100.0
+            ],
+            "trajectoryDelta": 4.12,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 3,
+            "peakRank": 3,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "350964",
+            "name": "Stronger",
+            "artist": "Kanye West",
+            "genres": [],
+            "image": "https://i.scdn.co/image/ab67616d0000b27371d296fcf1bb7db151622111",
+            "plays": 832,
+            "playedMs": 235113856,
+            "sourceRank": 4,
+            "powerScore": 78.516,
+            "activeDays": null,
+            "rank": 4,
+            "trajectory": [
+              0.0,
+              16.256,
+              39.763,
+              60.786,
+              76.404,
+              85.874,
+              90.114,
+              97.019,
+              99.289,
+              100.0
+            ],
+            "trajectoryDelta": 0.71,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 4,
+            "peakRank": 3,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "1489480",
+            "name": "Ordinary Life",
+            "artist": "The Weeknd",
+            "genres": [],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/92/bb/b592bb72-52e3-e756-9b26-9f56d08f47ab/16UMGIM67864.rgb.jpg/768x768bb.jpg",
+            "plays": 578,
+            "playedMs": 117848196,
+            "sourceRank": 5,
+            "powerScore": 49.709,
+            "activeDays": null,
+            "rank": 5,
+            "trajectory": [
+              0.0,
+              0.0,
+              0.143,
+              28.4,
+              48.127,
+              58.154,
+              60.617,
+              67.868,
+              92.608,
+              100.0
+            ],
+            "trajectoryDelta": 7.39,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 5,
+            "peakRank": 5,
+            "chartTenure": "19 EDITIONS"
+          }
+        ],
+        "analysis": {
+          "headline": "Sacrifice controls the No. 1 position.",
+          "writeup": "Sacrifice leads the song rankings using the complete lifetime scoring scope with 1166 plays. The leader holds a 10.8-point margin.",
+          "leader": "Sacrifice",
+          "biggestMove": "Stable board",
+          "closestRace": "10.8 PTS"
+        }
+      }
+    },
+    "artists": {
+      "week": {
+        "rangeLabel": "Nov 29, 9:00 AM — Dec 6, 9:00 AM ET",
+        "trajectoryMethod": "DAILY LISTENING · CLOSED WEEK",
+        "items": [
+          {
+            "id": "11615",
+            "name": "The Weeknd",
+            "artist": "",
+            "genres": [
+              "r&b/soul"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc1719ac9e6a75c1c25835018",
+            "plays": 11,
+            "playedMs": 2410592,
+            "sourceRank": 1,
+            "powerScore": 89.571,
+            "activeDays": 4,
+            "trajectory": [
+              1,
+              0,
+              5,
+              4,
+              0,
+              1,
+              0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 1,
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 WKS"
+          },
+          {
+            "id": "22346",
+            "name": "Post Malone",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebe17c0aa1714a03d62b5ce4e0",
+            "plays": 9,
+            "playedMs": 1650521,
+            "sourceRank": 3,
+            "powerScore": 74.69,
+            "activeDays": 5,
+            "trajectory": [
+              0,
+              2,
+              2,
+              3,
+              1,
+              1,
+              0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 2,
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "16 WKS"
+          },
+          {
+            "id": "3118",
+            "name": "Bruno Mars",
+            "artist": "",
+            "genres": [
+              "pop"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc7688aad1bf03986934d7e26",
+            "plays": 9,
+            "playedMs": 1844979,
+            "sourceRank": 2,
+            "powerScore": 74.16,
+            "activeDays": 4,
+            "trajectory": [
+              0,
+              1,
+              0,
+              3,
+              4,
+              1,
+              0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 3,
+            "previousRank": 4,
+            "peakRank": 3,
+            "chartTenure": "3 WKS"
+          },
+          {
+            "id": "55531",
+            "name": "A$AP Rocky",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap",
+              "rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebad160b333f9a240f84aff7d7",
+            "plays": 7,
+            "playedMs": 1334162,
+            "sourceRank": 4,
+            "powerScore": 57.822,
+            "activeDays": 4,
+            "trajectory": [
+              2,
+              1,
+              0,
+              1,
+              3,
+              0,
+              0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 4,
+            "previousRank": null,
+            "peakRank": 4,
+            "chartTenure": "BASELINE"
+          },
+          {
+            "id": "2411",
+            "name": "Chris Brown",
+            "artist": "",
+            "genres": [
+              "r&b/soul",
+              "r&b"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5eb913ab85302df0ddfb77131e9",
+            "plays": 5,
+            "playedMs": 1021516,
+            "sourceRank": 5,
+            "powerScore": 46.722,
+            "activeDays": 3,
+            "trajectory": [
+              0,
+              0,
+              1,
+              0,
+              0,
+              3,
+              1
+            ],
+            "trajectoryDelta": 100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 5,
+            "previousRank": 5,
+            "peakRank": 5,
+            "chartTenure": "2 WKS"
+          }
+        ],
+        "analysis": {
+          "headline": "The Weeknd controls the No. 1 position.",
+          "writeup": "The Weeknd leads the artist rankings using the complete completed week scoring scope with 11 plays. Bruno Mars makes the strongest rise, gaining 1 positions. The leader holds a 14.9-point margin.",
+          "leader": "The Weeknd",
+          "biggestMove": "Bruno Mars +1",
+          "closestRace": "14.9 PTS"
+        }
+      },
+      "month": {
+        "rangeLabel": "Nov 8, 9:00 AM — Dec 6, 9:00 AM ET",
+        "trajectoryMethod": "FOUR COMPLETED CHART WEEKS",
+        "items": [
+          {
+            "id": "11615",
+            "name": "The Weeknd",
+            "artist": "",
+            "genres": [
+              "r&b/soul"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc1719ac9e6a75c1c25835018",
+            "plays": 125,
+            "playedMs": 27639110,
+            "sourceRank": 1,
+            "powerScore": 90.765,
+            "activeDays": 18,
+            "trajectory": [
+              61.0,
+              14.0,
+              39.0,
+              11.0
+            ],
+            "trajectoryDelta": -82.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 1,
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 WKS"
+          },
+          {
+            "id": "22346",
+            "name": "Post Malone",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebe17c0aa1714a03d62b5ce4e0",
+            "plays": 47,
+            "playedMs": 9042417,
+            "sourceRank": 2,
+            "powerScore": 40.985,
+            "activeDays": 18,
+            "trajectory": [
+              17.0,
+              10.0,
+              10.0,
+              10.0
+            ],
+            "trajectoryDelta": -41.2,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 2,
+            "previousRank": 3,
+            "peakRank": 2,
+            "chartTenure": "19 WKS"
+          },
+          {
+            "id": "89493",
+            "name": "Joyner Lucas",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebf94c47d61b62caf79c57b091",
+            "plays": 28,
+            "playedMs": 5317979,
+            "sourceRank": 3,
+            "powerScore": 26.762,
+            "activeDays": 14,
+            "trajectory": [
+              9.0,
+              10.0,
+              4.0,
+              5.0
+            ],
+            "trajectoryDelta": -44.4,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 3,
+            "previousRank": 2,
+            "peakRank": 1,
+            "chartTenure": "20 WKS"
+          },
+          {
+            "id": "2411",
+            "name": "Chris Brown",
+            "artist": "",
+            "genres": [
+              "r&b/soul",
+              "r&b"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5eb913ab85302df0ddfb77131e9",
+            "plays": 23,
+            "playedMs": 4881752,
+            "sourceRank": 4,
+            "powerScore": 24.345,
+            "activeDays": 14,
+            "trajectory": [
+              5.0,
+              8.0,
+              5.0,
+              5.0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 4,
+            "previousRank": null,
+            "peakRank": 4,
+            "chartTenure": "2 WKS"
+          },
+          {
+            "id": "10573920",
+            "name": "Grand Theft Auto VI",
+            "artist": "",
+            "genres": [
+              "electronic"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5eb8b64bf5ce23508af9838eade",
+            "plays": 23,
+            "playedMs": 4598245,
+            "sourceRank": 5,
+            "powerScore": 22.731,
+            "activeDays": 12,
+            "trajectory": [
+              1.0,
+              14.0,
+              4.0,
+              4.0
+            ],
+            "trajectoryDelta": 300.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 5,
+            "previousRank": 15,
+            "peakRank": 5,
+            "chartTenure": "2 WKS"
+          }
+        ],
+        "analysis": {
+          "headline": "The Weeknd controls the No. 1 position.",
+          "writeup": "The Weeknd leads the artist rankings using the complete completed four-week period scoring scope with 125 plays. Grand Theft Auto VI makes the strongest rise, gaining 10 positions. Joyner Lucas records the largest decline at 1 positions. The leader holds a 49.8-point margin.",
+          "leader": "The Weeknd",
+          "biggestMove": "Grand Theft Auto VI +10",
+          "closestRace": "49.8 PTS"
+        }
+      },
+      "year": {
+        "rangeLabel": "Jan 1, 12:00 AM — Dec 6, 9:00 AM ET · COMPARED WITH PRIOR SUNDAY CUMULATIVE",
+        "trajectoryMethod": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+        "items": [
+          {
+            "id": "11615",
+            "name": "The Weeknd",
+            "artist": "",
+            "genres": [
+              "r&b/soul"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc1719ac9e6a75c1c25835018",
+            "plays": 2042,
+            "playedMs": 445303438,
+            "sourceRank": 1,
+            "powerScore": 100.0,
+            "activeDays": null,
+            "rank": 1,
+            "trajectory": [
+              22.145,
+              34.957,
+              44.808,
+              53.647,
+              53.647,
+              56.763,
+              72.032,
+              86.418,
+              93.07,
+              100.0
+            ],
+            "trajectoryDelta": 6.93,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "89493",
+            "name": "Joyner Lucas",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebf94c47d61b62caf79c57b091",
+            "plays": 892,
+            "playedMs": 177375361,
+            "sourceRank": 2,
+            "powerScore": 42.72,
+            "activeDays": null,
+            "rank": 2,
+            "trajectory": [
+              14.91,
+              30.538,
+              44.335,
+              66.128,
+              66.128,
+              72.45,
+              84.86,
+              89.35,
+              96.788,
+              100.0
+            ],
+            "trajectoryDelta": 3.21,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "27031",
+            "name": "J. Cole",
+            "artist": "",
+            "genres": [
+              "rap",
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc401ea77e86ee984b1ba9fc2",
+            "plays": 381,
+            "playedMs": 84748373,
+            "sourceRank": 4,
+            "powerScore": 18.752,
+            "activeDays": null,
+            "rank": 3,
+            "trajectory": [
+              14.859,
+              40.199,
+              58.018,
+              69.59,
+              69.59,
+              73.12,
+              87.195,
+              91.727,
+              96.481,
+              100.0
+            ],
+            "trajectoryDelta": 3.52,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 3,
+            "peakRank": 3,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "22346",
+            "name": "Post Malone",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebe17c0aa1714a03d62b5ce4e0",
+            "plays": 399,
+            "playedMs": 72698598,
+            "sourceRank": 3,
+            "powerScore": 18.736,
+            "activeDays": null,
+            "rank": 4,
+            "trajectory": [
+              10.9,
+              21.883,
+              29.845,
+              40.69,
+              40.69,
+              44.646,
+              65.296,
+              76.572,
+              87.549,
+              100.0
+            ],
+            "trajectoryDelta": 12.45,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 4,
+            "peakRank": 4,
+            "chartTenure": "7 EDITIONS"
+          },
+          {
+            "id": "13537",
+            "name": "Kanye West",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap",
+              "rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5eb6e835a500e791bf9c27a422a",
+            "plays": 335,
+            "playedMs": 83580205,
+            "sourceRank": 5,
+            "powerScore": 16.996,
+            "activeDays": null,
+            "rank": 5,
+            "trajectory": [
+              26.816,
+              39.19,
+              59.8,
+              68.35,
+              68.35,
+              71.411,
+              79.993,
+              86.609,
+              96.814,
+              100.0
+            ],
+            "trajectoryDelta": 3.19,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 5,
+            "peakRank": 4,
+            "chartTenure": "19 EDITIONS"
+          }
+        ],
+        "analysis": {
+          "headline": "The Weeknd controls the No. 1 position.",
+          "writeup": "The Weeknd leads the artist rankings using the complete calendar-year scoring scope with 2042 plays. The leader holds a 57.3-point margin.",
+          "leader": "The Weeknd",
+          "biggestMove": "Stable board",
+          "closestRace": "57.3 PTS"
+        }
+      },
+      "allTime": {
+        "rangeLabel": "Nov 1, 12:00 AM — Dec 6, 9:00 AM ET · COMPARED WITH PRIOR SUNDAY CUMULATIVE",
+        "trajectoryMethod": "CUMULATIVE LIFETIME TRAJECTORY",
+        "items": [
+          {
+            "id": "11615",
+            "name": "The Weeknd",
+            "artist": "",
+            "genres": [
+              "r&b/soul"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc1719ac9e6a75c1c25835018",
+            "plays": 18152,
+            "playedMs": 3790285357,
+            "sourceRank": 1,
+            "powerScore": 100.0,
+            "activeDays": null,
+            "rank": 1,
+            "trajectory": [
+              0.0,
+              5.7,
+              20.017,
+              40.747,
+              50.311,
+              59.289,
+              63.499,
+              80.752,
+              94.326,
+              100.0
+            ],
+            "trajectoryDelta": 5.67,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "13537",
+            "name": "Kanye West",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap",
+              "rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5eb6e835a500e791bf9c27a422a",
+            "plays": 6952,
+            "playedMs": 1648268014,
+            "sourceRank": 2,
+            "powerScore": 39.596,
+            "activeDays": null,
+            "rank": 2,
+            "trajectory": [
+              0.0,
+              10.408,
+              30.306,
+              48.614,
+              69.824,
+              77.952,
+              82.455,
+              90.372,
+              98.274,
+              100.0
+            ],
+            "trajectoryDelta": 1.73,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "27031",
+            "name": "J. Cole",
+            "artist": "",
+            "genres": [
+              "rap",
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebc401ea77e86ee984b1ba9fc2",
+            "plays": 3336,
+            "playedMs": 716686060,
+            "sourceRank": 3,
+            "powerScore": 18.511,
+            "activeDays": null,
+            "rank": 3,
+            "trajectory": [
+              0.0,
+              29.691,
+              50.458,
+              62.463,
+              68.896,
+              75.602,
+              78.831,
+              85.01,
+              95.842,
+              100.0
+            ],
+            "trajectoryDelta": 4.16,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 3,
+            "peakRank": 3,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "2148",
+            "name": "T.I.",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap",
+              "southern hip hop"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5eb12057d342f33c61b3768f2bc",
+            "plays": 2702,
+            "playedMs": 674146550,
+            "sourceRank": 4,
+            "powerScore": 15.611,
+            "activeDays": null,
+            "rank": 4,
+            "trajectory": [
+              0.0,
+              0.037,
+              0.111,
+              10.187,
+              50.113,
+              55.873,
+              70.941,
+              85.754,
+              94.774,
+              100.0
+            ],
+            "trajectoryDelta": 5.23,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 4,
+            "peakRank": 4,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "22346",
+            "name": "Post Malone",
+            "artist": "",
+            "genres": [
+              "hip-hop/rap"
+            ],
+            "image": "https://i.scdn.co/image/ab6761610000e5ebe17c0aa1714a03d62b5ce4e0",
+            "plays": 2555,
+            "playedMs": 492276671,
+            "sourceRank": 5,
+            "powerScore": 13.804,
+            "activeDays": null,
+            "rank": 5,
+            "trajectory": [
+              0.0,
+              0.536,
+              3.449,
+              4.64,
+              10.418,
+              26.385,
+              28.452,
+              68.89,
+              89.841,
+              100.0
+            ],
+            "trajectoryDelta": 10.16,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 5,
+            "peakRank": 5,
+            "chartTenure": "20 EDITIONS"
+          }
+        ],
+        "analysis": {
+          "headline": "The Weeknd controls the No. 1 position.",
+          "writeup": "The Weeknd leads the artist rankings using the complete lifetime scoring scope with 18152 plays. The leader holds a 60.4-point margin.",
+          "leader": "The Weeknd",
+          "biggestMove": "Stable board",
+          "closestRace": "60.4 PTS"
+        }
+      }
+    },
+    "albums": {
+      "week": {
+        "rangeLabel": "Nov 29, 9:00 AM — Dec 6, 9:00 AM ET",
+        "trajectoryMethod": "DAILY LISTENING · CLOSED WEEK",
+        "items": [
+          {
+            "id": "12666473",
+            "name": "Starboy",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/0e/d4/bd/0ed4bd74-cff6-4aab-dd94-947256c613fb/23UMGIM22526.rgb.jpg/768x768bb.jpg",
+            "plays": 5,
+            "playedMs": 1007853,
+            "sourceRank": 2,
+            "powerScore": 86.429,
+            "activeDays": 3,
+            "trajectory": [
+              1,
+              0,
+              2,
+              2,
+              0,
+              0,
+              0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 1,
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "12 WKS"
+          },
+          {
+            "id": "49360",
+            "name": "Hollywood's Bleeding",
+            "artist": "Post Malone",
+            "genres": [
+              "Hip-Hop/Rap",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/6c/13/27/6c13279a-399b-2631-3cb2-6233a91d7a53/19UMGIM78325.rgb.jpg/768x768bb.jpg",
+            "plays": 5,
+            "playedMs": 863679,
+            "sourceRank": 1,
+            "powerScore": 85.71,
+            "activeDays": 4,
+            "trajectory": [
+              0,
+              2,
+              1,
+              1,
+              1,
+              0,
+              0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 2,
+            "previousRank": 3,
+            "peakRank": 2,
+            "chartTenure": "12 WKS"
+          },
+          {
+            "id": "25979",
+            "name": "Globalization",
+            "artist": "Pitbull",
+            "genres": [
+              "Pop",
+              "Music",
+              "Hip-Hop/Rap",
+              "Rap",
+              "Latin Rap"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/7d/cc/08/7dcc0849-8aed-b259-e246-f7ffad54507b/886444753852.jpg/768x768bb.jpg",
+            "plays": 3,
+            "playedMs": 606741,
+            "sourceRank": 3,
+            "powerScore": 57.326,
+            "activeDays": 2,
+            "trajectory": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              1
+            ],
+            "trajectoryDelta": 100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 3,
+            "previousRank": null,
+            "peakRank": 3,
+            "chartTenure": "BASELINE"
+          },
+          {
+            "id": "98325",
+            "name": "Wild Ones",
+            "artist": "Flo Rida",
+            "genres": [
+              "Hip-Hop/Rap",
+              "Music",
+              "Electronic",
+              "Worldwide",
+              "Dance",
+              "Rap"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/eb/ca/0d/ebca0d0d-3c73-686a-285a-f5899d1e0f25/075679954046.jpg/768x768bb.jpg",
+            "plays": 3,
+            "playedMs": 673959,
+            "sourceRank": 4,
+            "powerScore": 56.438,
+            "activeDays": 2,
+            "trajectory": [
+              2,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 4,
+            "previousRank": null,
+            "peakRank": 4,
+            "chartTenure": "BASELINE"
+          },
+          {
+            "id": "4452536",
+            "name": "Dawn FM",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/92/14/e3/9214e352-3322-3708-4903-cf5059c4985f/21UM1IM58861.rgb.jpg/768x768bb.jpg",
+            "plays": 3,
+            "playedMs": 742134,
+            "sourceRank": 5,
+            "powerScore": 52.87,
+            "activeDays": 1,
+            "trajectory": [
+              0,
+              0,
+              3,
+              0,
+              0,
+              0,
+              0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "DAILY LISTENING · CLOSED WEEK",
+            "rank": 5,
+            "previousRank": 15,
+            "peakRank": 1,
+            "chartTenure": "10 WKS"
+          }
+        ],
+        "analysis": {
+          "headline": "Starboy controls the No. 1 position.",
+          "writeup": "Starboy leads the album rankings using the complete completed week scoring scope with 5 plays. Dawn FM makes the strongest rise, gaining 10 positions. The lead is narrow at 0.7 Power Score points.",
+          "leader": "Starboy",
+          "biggestMove": "Dawn FM +10",
+          "closestRace": "0.7 PTS"
+        }
+      },
+      "month": {
+        "rangeLabel": "Nov 8, 9:00 AM — Dec 6, 9:00 AM ET",
+        "trajectoryMethod": "FOUR COMPLETED CHART WEEKS",
+        "items": [
+          {
+            "id": "12666473",
+            "name": "Starboy",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/0e/d4/bd/0ed4bd74-cff6-4aab-dd94-947256c613fb/23UMGIM22526.rgb.jpg/768x768bb.jpg",
+            "plays": 40,
+            "playedMs": 8585678,
+            "sourceRank": 1,
+            "powerScore": 89.0,
+            "activeDays": 14,
+            "trajectory": [
+              8.0,
+              5.0,
+              22.0,
+              5.0
+            ],
+            "trajectoryDelta": -37.5,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 1,
+            "previousRank": 5,
+            "peakRank": 1,
+            "chartTenure": "18 WKS"
+          },
+          {
+            "id": "4452536",
+            "name": "Dawn FM",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/92/14/e3/9214e352-3322-3708-4903-cf5059c4985f/21UM1IM58861.rgb.jpg/768x768bb.jpg",
+            "plays": 24,
+            "playedMs": 5123491,
+            "sourceRank": 2,
+            "powerScore": 53.721,
+            "activeDays": 8,
+            "trajectory": [
+              16.0,
+              3.0,
+              2.0,
+              3.0
+            ],
+            "trajectoryDelta": -81.2,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 2,
+            "previousRank": 2,
+            "peakRank": 1,
+            "chartTenure": "12 WKS"
+          },
+          {
+            "id": "50203201",
+            "name": "Hurry Up Tomorrow",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Música",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/49/9b/6e/499b6e2d-648f-1a4e-31b8-fb7f06a8123c/25UMGIM09490.rgb.jpg/768x768bb.jpg",
+            "plays": 22,
+            "playedMs": 4738879,
+            "sourceRank": 3,
+            "powerScore": 50.55,
+            "activeDays": 10,
+            "trajectory": [
+              14.0,
+              2.0,
+              4.0,
+              2.0
+            ],
+            "trajectoryDelta": -85.7,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 3,
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "19 WKS"
+          },
+          {
+            "id": "49360",
+            "name": "Hollywood's Bleeding",
+            "artist": "Post Malone",
+            "genres": [
+              "Hip-Hop/Rap",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/6c/13/27/6c13279a-399b-2631-3cb2-6233a91d7a53/19UMGIM78325.rgb.jpg/768x768bb.jpg",
+            "plays": 19,
+            "playedMs": 3361848,
+            "sourceRank": 4,
+            "powerScore": 45.663,
+            "activeDays": 12,
+            "trajectory": [
+              6.0,
+              3.0,
+              4.0,
+              6.0
+            ],
+            "trajectoryDelta": 0.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 4,
+            "previousRank": 3,
+            "peakRank": 2,
+            "chartTenure": "16 WKS"
+          },
+          {
+            "id": "2634",
+            "name": "Beauty Behind The Madness",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music",
+              "Dance",
+              "Rock"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/30/05/1e/30051e57-a63a-3acc-4b30-42568293f5f7/15UMGIM36514.rgb.jpg/768x768bb.jpg",
+            "plays": 14,
+            "playedMs": 3404955,
+            "sourceRank": 5,
+            "powerScore": 32.682,
+            "activeDays": 7,
+            "trajectory": [
+              10.0,
+              3.0,
+              1.0,
+              0.0
+            ],
+            "trajectoryDelta": -100.0,
+            "trajectoryCaption": "FOUR COMPLETED CHART WEEKS",
+            "rank": 5,
+            "previousRank": 12,
+            "peakRank": 4,
+            "chartTenure": "4 WKS"
+          }
+        ],
+        "analysis": {
+          "headline": "Starboy controls the No. 1 position.",
+          "writeup": "Starboy leads the album rankings using the complete completed four-week period scoring scope with 40 plays. Beauty Behind The Madness makes the strongest rise, gaining 7 positions. Hurry Up Tomorrow records the largest decline at 2 positions. The leader holds a 35.3-point margin.",
+          "leader": "Starboy",
+          "biggestMove": "Beauty Behind The Madness +7",
+          "closestRace": "35.3 PTS"
+        }
+      },
+      "year": {
+        "rangeLabel": "Jan 1, 12:00 AM — Dec 6, 9:00 AM ET · COMPARED WITH PRIOR SUNDAY CUMULATIVE",
+        "trajectoryMethod": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+        "items": [
+          {
+            "id": "50203201",
+            "name": "Hurry Up Tomorrow",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Música",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/49/9b/6e/499b6e2d-648f-1a4e-31b8-fb7f06a8123c/25UMGIM09490.rgb.jpg/768x768bb.jpg",
+            "plays": 524,
+            "playedMs": 116594397,
+            "sourceRank": 1,
+            "powerScore": 100.0,
+            "activeDays": null,
+            "rank": 1,
+            "trajectory": [
+              11.3,
+              22.508,
+              31.928,
+              38.019,
+              38.019,
+              40.568,
+              68.268,
+              85.204,
+              94.683,
+              100.0
+            ],
+            "trajectoryDelta": 5.32,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "229491",
+            "name": "After Hours",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music",
+              "Contemporary R&B"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/03/e1/67/03e167d6-ee05-eb32-55e9-c5040f55a8bf/20UMGIM21166.rgb.jpg/768x768bb.jpg",
+            "plays": 309,
+            "playedMs": 65942535,
+            "sourceRank": 2,
+            "powerScore": 58.366,
+            "activeDays": null,
+            "rank": 2,
+            "trajectory": [
+              29.652,
+              41.708,
+              53.396,
+              65.95,
+              65.95,
+              69.511,
+              81.496,
+              95.732,
+              98.319,
+              100.0
+            ],
+            "trajectoryDelta": 1.68,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "138152",
+            "name": "ADHD",
+            "artist": "Joyner Lucas",
+            "genres": [
+              "Rap",
+              "Music",
+              "Hip-Hop/Rap"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/3e/f6/62/3ef6628c-2baf-4a73-3c28-afe3809acaca/195081352718.jpg/768x768bb.jpg",
+            "plays": 278,
+            "playedMs": 58751950,
+            "sourceRank": 3,
+            "powerScore": 52.388,
+            "activeDays": null,
+            "rank": 3,
+            "trajectory": [
+              17.258,
+              32.032,
+              48.25,
+              68.725,
+              68.725,
+              72.723,
+              86.984,
+              90.926,
+              97.835,
+              100.0
+            ],
+            "trajectoryDelta": 2.17,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 3,
+            "peakRank": 3,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "56664932",
+            "name": "ADHD 2",
+            "artist": "Joyner Lucas",
+            "genres": [
+              "Hip-Hop",
+              "Musik",
+              "Hip-Hop/Rap"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/51/62/f6/5162f6c4-087b-de1a-dd72-1b4ce687dbdb/199350563218.jpg/768x768bb.jpg",
+            "plays": 277,
+            "playedMs": 52800776,
+            "sourceRank": 4,
+            "powerScore": 50.968,
+            "activeDays": null,
+            "rank": 4,
+            "trajectory": [
+              22.81,
+              39.803,
+              50.299,
+              73.532,
+              73.532,
+              78.603,
+              87.848,
+              91.765,
+              95.379,
+              100.0
+            ],
+            "trajectoryDelta": 4.62,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 4,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "12666473",
+            "name": "Starboy",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/0e/d4/bd/0ed4bd74-cff6-4aab-dd94-947256c613fb/23UMGIM22526.rgb.jpg/768x768bb.jpg",
+            "plays": 237,
+            "playedMs": 51266406,
+            "sourceRank": 5,
+            "powerScore": 44.914,
+            "activeDays": null,
+            "rank": 5,
+            "trajectory": [
+              18.559,
+              24.355,
+              33.558,
+              48.781,
+              48.781,
+              53.849,
+              67.768,
+              76.445,
+              82.73,
+              100.0
+            ],
+            "trajectoryDelta": 17.27,
+            "trajectoryCaption": "CUMULATIVE CALENDAR-YEAR TRAJECTORY",
+            "previousRank": 5,
+            "peakRank": 5,
+            "chartTenure": "2 EDITIONS"
+          }
+        ],
+        "analysis": {
+          "headline": "Hurry Up Tomorrow controls the No. 1 position.",
+          "writeup": "Hurry Up Tomorrow leads the album rankings using the complete calendar-year scoring scope with 524 plays. The leader holds a 41.6-point margin.",
+          "leader": "Hurry Up Tomorrow",
+          "biggestMove": "Stable board",
+          "closestRace": "41.6 PTS"
+        }
+      },
+      "allTime": {
+        "rangeLabel": "Nov 1, 12:00 AM — Dec 6, 9:00 AM ET · COMPARED WITH PRIOR SUNDAY CUMULATIVE",
+        "trajectoryMethod": "CUMULATIVE LIFETIME TRAJECTORY",
+        "items": [
+          {
+            "id": "154345",
+            "name": "Starboy",
+            "artist": "",
+            "genres": [
+              "R&B/Soul",
+              "Music",
+              "Dance",
+              "Electronic"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/92/bb/b592bb72-52e3-e756-9b26-9f56d08f47ab/16UMGIM67864.rgb.jpg/768x768bb.jpg",
+            "plays": 4232,
+            "playedMs": 858337651,
+            "sourceRank": 1,
+            "powerScore": 100.0,
+            "activeDays": null,
+            "rank": 1,
+            "trajectory": [
+              0.0,
+              8.904,
+              25.662,
+              58.04,
+              72.122,
+              81.78,
+              85.035,
+              90.814,
+              99.394,
+              100.0
+            ],
+            "trajectoryDelta": 0.61,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 1,
+            "peakRank": 1,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "4452536",
+            "name": "Dawn FM",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/92/14/e3/9214e352-3322-3708-4903-cf5059c4985f/21UM1IM58861.rgb.jpg/768x768bb.jpg",
+            "plays": 4020,
+            "playedMs": 776917431,
+            "sourceRank": 2,
+            "powerScore": 93.871,
+            "activeDays": null,
+            "rank": 2,
+            "trajectory": [
+              0.0,
+              2.223,
+              32.479,
+              66.384,
+              77.345,
+              84.84,
+              86.175,
+              92.209,
+              95.837,
+              100.0
+            ],
+            "trajectoryDelta": 4.16,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 2,
+            "peakRank": 2,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "50203201",
+            "name": "Hurry Up Tomorrow",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Música",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/49/9b/6e/499b6e2d-648f-1a4e-31b8-fb7f06a8123c/25UMGIM09490.rgb.jpg/768x768bb.jpg",
+            "plays": 2868,
+            "playedMs": 681464076,
+            "sourceRank": 3,
+            "powerScore": 70.675,
+            "activeDays": null,
+            "rank": 3,
+            "trajectory": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              8.911,
+              67.933,
+              88.278,
+              100.0
+            ],
+            "trajectoryDelta": 11.72,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 3,
+            "peakRank": 3,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "31078",
+            "name": "Graduation",
+            "artist": "Kanye West",
+            "genres": [
+              "Hip-Hop/Rap",
+              "Music"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/2f/db/2c/2fdb2c9d-171c-c6dc-57ee-4bae2b4bb11a/07UMGIM12671.rgb.jpg/768x768bb.jpg",
+            "plays": 2358,
+            "playedMs": 516587296,
+            "sourceRank": 4,
+            "powerScore": 56.835,
+            "activeDays": null,
+            "rank": 4,
+            "trajectory": [
+              0.0,
+              0.0,
+              17.428,
+              43.414,
+              68.658,
+              80.683,
+              85.275,
+              92.929,
+              99.162,
+              100.0
+            ],
+            "trajectoryDelta": 0.84,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 4,
+            "peakRank": 4,
+            "chartTenure": "20 EDITIONS"
+          },
+          {
+            "id": "229491",
+            "name": "After Hours",
+            "artist": "The Weeknd",
+            "genres": [
+              "R&B/Soul",
+              "Music",
+              "Contemporary R&B"
+            ],
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/03/e1/67/03e167d6-ee05-eb32-55e9-c5040f55a8bf/20UMGIM21166.rgb.jpg/768x768bb.jpg",
+            "plays": 2221,
+            "playedMs": 462500588,
+            "sourceRank": 5,
+            "powerScore": 52.832,
+            "activeDays": null,
+            "rank": 5,
+            "trajectory": [
+              0.0,
+              3.02,
+              13.297,
+              30.54,
+              42.675,
+              63.52,
+              68.067,
+              77.561,
+              94.628,
+              100.0
+            ],
+            "trajectoryDelta": 5.37,
+            "trajectoryCaption": "CUMULATIVE LIFETIME TRAJECTORY",
+            "previousRank": 5,
+            "peakRank": 5,
+            "chartTenure": "20 EDITIONS"
+          }
+        ],
+        "analysis": {
+          "headline": "Starboy controls the No. 1 position.",
+          "writeup": "Starboy leads the album rankings using the complete lifetime scoring scope with 4232 plays. The leader holds a 6.1-point margin.",
+          "leader": "Starboy",
+          "biggestMove": "Stable board",
+          "closestRace": "6.1 PTS"
+        }
+      }
+    }
+  }
+}
