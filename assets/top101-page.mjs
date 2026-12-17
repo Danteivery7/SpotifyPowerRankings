@@ -55,12 +55,14 @@ async function connectionStatus(){
     const data=await response.json();
     if(typeof data.connected!=='boolean')throw Error('Unexpected connection status');
     link.hidden=data.connected;
+    link.style.display=data.connected?'none':'inline-flex';
     link.textContent='CONNECT SPOTIFY →';
     const messages={queued:'Spotify connected. First sync queued.',syncing:'Spotify connected. Playlist synchronization in progress.',verified:'Playlist synchronized and verified.',needs_review:'Spotify connected, but the sync stopped safely. Review is required.',reauthorize:'Spotify access expired. Reconnect to resume weekly updates.',not_connected:'Connect your playlist owner account to enable automatic updates.'};
     let message=messages[data.status]||'Connection status unknown.';
     if(!data.connected&&outcome==='failed')message='Authorization did not complete. '+(explanations[reason]||'Connection failed.')+(reason?' ['+reason+']':'');
     if(!data.connected&&outcome==='connected')message='Spotify returned successfully, but the server has not confirmed the saved connection.';
     if(data.connected&&data.status==='syncing'){
+      if(data.stage==='reading')message='Reading the actual Spotify playlist and checking editing access…';
       if(data.stage==='ranking')message='Retrieving all-time rankings for Spotify…';
       if(data.stage==='matching')message='Matching Spotify tracks: '+(data.matched??0)+' / 101.';
       if(data.stage==='writing')message='Updating the actual Spotify playlist. '+(data.remaining??0)+' remaining planned edits.';
@@ -86,6 +88,7 @@ async function connectionStatus(){
     if(data.connected||outcome==='connected')pollTimer=setTimeout(connectionStatus,10000);
   }catch{
     link.hidden=true;
+    link.style.display='none';
     status.textContent='The secure Spotify synchronization backend is not available on this deployment yet.';
   }
 }
