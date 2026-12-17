@@ -1,0 +1,35 @@
+{
+  "name": "spotifypowerrankings",
+  "main": "worker/top101-worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./.top101-public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/callback",
+      "/spotify/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TOP101_SYNC",
+        "class_name": "Top101Sync"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "top101-v1",
+      "new_sqlite_classes": [
+        "Top101Sync"
+      ]
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "5 13 * * 0",
+      "5 14 * * 0"
+    ]
+  }
+}
