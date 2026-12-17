@@ -60,6 +60,26 @@ async function connectionStatus(){
     let message=messages[data.status]||'Connection status unknown.';
     if(!data.connected&&outcome==='failed')message='Authorization did not complete. '+(explanations[reason]||'Connection failed.')+(reason?' ['+reason+']':'');
     if(!data.connected&&outcome==='connected')message='Spotify returned successfully, but the server has not confirmed the saved connection.';
+    if(data.connected&&data.status==='syncing'){
+      if(data.stage==='ranking')message='Retrieving all-time rankings for Spotify…';
+      if(data.stage==='matching')message='Matching Spotify tracks: '+(data.matched??0)+' / 101.';
+      if(data.stage==='writing')message='Updating the actual Spotify playlist. '+(data.remaining??0)+' remaining planned edits.';
+    }
+    if(data.status==='needs_review'&&data.reason){
+      const detail={
+        stats_source_failed:'Stats.fm could not return a verified ranking to the sync server.',
+        duplicate_or_invalid_items:'The playlist or ranked target contains duplicate or invalid items.',
+        playlist_changed:'The playlist changed during synchronization.',
+        unavailable_playlist_item:'A local or unavailable Spotify item prevented safe synchronization.',
+        playlist_write_http_403:'Spotify refused playlist editing despite the saved authorization.',
+        playlist_write_http_400:'Spotify rejected a playlist edit request.',
+        playlist_write_http_429:'Spotify rate limited the playlist update.',
+        playlist_http_403:'Spotify refused playlist reading.',
+        search_http_403:'Spotify refused catalog searching.',
+        sync_backend_error:'The server could not finish the sync.',
+      };
+      message='Sync stopped: '+(detail[data.reason]||(/^unmatched_rank_/.test(data.reason)?'Could not verify the Spotify track at rank #'+data.reason.split('_').at(-1)+'.':data.reason))+' ['+data.reason+']';
+    }
     if(data.lastSyncedAt)message+=' Last verified: '+new Date(data.lastSyncedAt).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET.';
     status.textContent=message;
     $('updated').textContent=data.connected?'SPOTIFY CONNECTED · SUNDAY SYNC':'PLAYLIST EDIT ACCESS NOT CONNECTED';
