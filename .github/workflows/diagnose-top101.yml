@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@v4
       - name: Read production HTTP status
         run: |
           python - <<'PY'
@@ -29,9 +30,23 @@ jobs:
               if path=='/spotify/status':
                   try:
                       d=json.loads(body)
-                      print(json.dumps({k:d.get(k) for k in ('connected','status','version','reason','stage','matched','lastSyncedAt')}),flush=True)
+                      print(json.dumps({k:d.get(k) for k in ('connected','status','version','reason','stage','matched','partial','lastSyncedAt')}),flush=True)
                   except ValueError:
                       import re
                       print('HTML title:', re.findall(r'<title[^>]*>(.*?)</title>',body,re.I|re.S)[:1],flush=True)
                       print('Cloudflare errors:',re.findall(r'(?:Error|error code)\s*[: ]\s*\d{3,4}',body,re.I)[:5],flush=True)
           PY
+      - name: Check ranked source identifiers
+        run: |
+          node --input-type=module <<'JS'
+          import {loadTop101} from './assets/top101-ranking.mjs';
+          const opts={userId:'31c4puiblaxm3wzzwg3hfc7t75yq',startMs:Date.parse('2020-11-01T00:00:00-04:00'),endMs:Date.now(),fetcher:(url,init)=>fetch(url,{...init,headers:{...init.headers,'User-Agent':'Mozilla/5.0'}})};
+          try {
+            const tracks=await loadTop101(opts);
+            const rank=tracks[6];
+            console.log(JSON.stringify({rank:rank.rank,name:rank.name,artist:rank.artist,id:rank.id,spotifyIds:rank.spotifyIds,isrc:rank.isrc,albumNames:rank.albumNames,durationMs:rank.durationMs}));
+            const r=await opts.fetcher('https://api.stats.fm/api/v1/tracks/'+rank.id,{headers:{Accept:'application/json'}});
+            console.log('Track detail HTTP',r.status);
+            if(r.ok){const p=await r.json();const t=p.item??p.track??p;console.log(JSON.stringify({keys:Object.keys(t),externalIds:t.externalIds,spotifyIds:t.spotifyIds,spotifyId:t.spotifyId,externalUrls:t.externalUrls}).slice(0,3000))}
+          } catch(e){console.log('Source check:',e.message)}
+          JS
