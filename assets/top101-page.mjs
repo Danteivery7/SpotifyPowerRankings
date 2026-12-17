@@ -26,6 +26,27 @@ async function load() {
 $('refresh').onclick = load;
 load();
 
+const callbackParams = new URLSearchParams(location.search);
+const outcome = callbackParams.get('spotify');
+const reason = callbackParams.get('reason');
+const explanations = {
+  missing_session:'The browser lost the secure login session. Retry in the same browser tab without private browsing.',
+  state_mismatch:'The login session did not match. Close other authorization tabs and connect once.',
+  missing_code:'Spotify did not return an authorization code.',
+  access_denied:'Spotify permissions were declined.',
+  token_invalid_grant:'Spotify rejected the authorization code. Start a fresh connection.',
+  token_invalid_client:'Spotify rejected the app configuration. Check the client ID and registered callback.',
+  token_invalid_scope:'Spotify rejected the requested permissions.',
+  missing_scopes:'Not all required playlist permissions were granted.',
+  missing_refresh_token:'Spotify did not grant background access.',
+  owner_mismatch:'The signed-in Spotify account does not own the configured playlist.',
+  profile_http_403:'Spotify blocked profile access. Check that the app owner has Premium and the signed-in account is allowed in the developer app.',
+  playlist_http_403:'Spotify blocked playlist access. Check the account, app permissions and Premium status.',
+  playlist_http_404:'Spotify could not access the configured playlist.',
+  sync_busy:'An update is already running.',
+  backend_error:'The server could not finish authorization.'
+};
+let pollTimer;
 async function connectionStatus(){
   const status = $('syncStatus'), link = $('connectSpotify');
   try{
@@ -33,12 +54,16 @@ async function connectionStatus(){
     if(!response.ok || !response.headers.get('content-type')?.includes('application/json'))throw Error('Backend not deployed');
     const data=await response.json();
     if(typeof data.connected!=='boolean')throw Error('Unexpected connection status');
-    link.hidden=false;
-    link.textContent=data.connected?'REAUTHORIZE SPOTIFY →':'CONNECT SPOTIFY →';
-    const outcome=new URLSearchParams(location.search).get('spotify');
-    const messages={queued:'Authorized. First sync queued.',syncing:'Playlist synchronization in progress.',verified:'Playlist synchronized and verified.',needs_review:'Sync stopped safely. Review is required before completion.',not_connected:'Connect your playlist owner account to enable automatic updates.'};
-    status.textContent=(outcome==='failed'?'Authorization was not completed. ':'')+(messages[data.status]||'Connection status unknown.')+(data.lastSyncedAt?' Last verified: '+new Date(data.lastSyncedAt).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET.':'');
+    link.hidden=data.connected;
+    link.textContent='CONNECT SPOTIFY →';
+    const messages={queued:'Spotify connected. First sync queued.',syncing:'Spotify connected. Playlist synchronization in progress.',verified:'Playlist synchronized and verified.',needs_review:'Spotify connected, but the sync stopped safely. Review is required.',reauthorize:'Spotify access expired. Reconnect to resume weekly updates.',not_connected:'Connect your playlist owner account to enable automatic updates.'};
+    let message=messages[data.status]||'Connection status unknown.';
+    if(!data.connected&&outcome==='failed')message='Authorization did not complete. '+(explanations[reason]||'Connection failed.')+(reason?' ['+reason+']':'');
+    if(!data.connected&&outcome==='connected')message='Spotify returned successfully, but the server has not confirmed the saved connection.';
+    if(data.lastSyncedAt)message+=' Last verified: '+new Date(data.lastSyncedAt).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET.';
+    status.textContent=message;
     $('updated').textContent=data.connected?'SPOTIFY CONNECTED · SUNDAY SYNC':'PLAYLIST EDIT ACCESS NOT CONNECTED';
+    if(data.connected||outcome==='connected')pollTimer=setTimeout(connectionStatus,10000);
   }catch{
     link.hidden=true;
     status.textContent='The secure Spotify synchronization backend is not available on this deployment yet.';
