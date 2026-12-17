@@ -1,0 +1,53 @@
+name: Verify live Spotify Top 101
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/verify-top101-live.yml'
+      - 'worker/top101-worker.mjs'
+      - 'assets/top101-ranking.mjs'
+      - 'scripts/top101-sync.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: top101-live-verification
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JavaScript syntax
+        run: |
+          node --check worker/top101-worker.mjs
+          node --check assets/top101-ranking.mjs
+          node --check assets/top101-page.mjs
+          node --check scripts/top101-sync.mjs
+      - name: Check deployed Spotify connection and final verification
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request, re, sys
+          url = 'https://spotifypowerrankings.danteivery88.workers.dev/spotify/status'
+          src = open('worker/top101-worker.mjs').read()
+          expected = re.search(r"const SYNC_VERSION = '([^']+)'", src).group(1)
+          fields = ('version', 'connected', 'status', 'stage', 'matched', 'remaining', 'reason', 'lastSyncedAt')
+          for attempt in range(30):
+              try:
+                  request = urllib.request.Request(url, headers={'Accept':'application/json','Cache-Control':'no-cache'})
+                  with urllib.request.urlopen(request, timeout=12) as response:
+                      data = json.load(response)
+                  summary = {key: data.get(key) for key in fields}
+                  print(json.dumps(summary), flush=True)
+                  if data.get('version') == expected:
+                      if data.get('connected') and data.get('status') == 'verified' and data.get('lastSyncedAt'):
+                          print('Live backend reports the actual Spotify playlist was read back and verified.', flush=True)
+                          sys.exit(0)
+                      if data.get('status') in ('needs_review', 'reauthorize', 'not_connected'):
+                          sys.exit('Live sync blocked: ' + str(data.get('reason') or data.get('status')))
+              except Exception as error:
+                  print('Status request unavailable: ' + type(error).__name__, flush=True)
+              time.sleep(10)
+          sys.exit('Live Spotify verification not established.')
+          PY
