@@ -1,5 +1,5 @@
-import { loadTop101 } from '../assets/top101-ranking.mjs';
-import { resolveTop101, planSync } from '../scripts/top101-sync.mjs';
+import { loadTop101, extractSpotifyIds } from '../assets/top101-ranking.mjs';
+import { planSync } from '../scripts/top101-sync.mjs';
 
 const ORIGIN = 'https://spotifypowerrankings.danteivery88.workers.dev';
 const CLIENT = '2794b03b59a249b6a55006c083344dd0';
@@ -9,6 +9,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
+const SYNC_VERSION = 'top101-match-v3';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -30,7 +31,7 @@ async function token(body) {
 }
 async function spotify(access,path,method='GET',body) {
   const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+access,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
-  if(!r.ok)throw Error((path==='/me'?'profile':'playlist')+'_http_'+r.status);
+  if(!r.ok)throw Error((path==='/me'?'profile':path.startsWith('/search?')?'search':method==='GET'?'playlist':'playlist_write')+'_http_'+r.status);
   return r.json();
 }
 async function owner(access) {
@@ -40,7 +41,7 @@ async function owner(access) {
 }
 async function readPlaylist(access) {
   const meta=()=>spotify(access,playlistPath+'?fields=id,owner(id),snapshot_id');
-  const before=await meta(), uris=[];
+  const before=await meta(), uris=[], tracks=[];
   for(let offset=0;offset<1000;) {
     const p=await spotify(access,playlistPath+'/items?limit=50&offset='+offset);
     if(!Array.isArray(p.items))throw Error('Invalid Spotify playlist page');
@@ -48,6 +49,7 @@ async function readPlaylist(access) {
       const t=row.item??row.track;
       if(row.is_local||t?.is_local||!/^spotify:track:[A-Za-z0-9]{22}$/.test(t?.uri||''))throw Error('Playlist contains a local or unavailable item');
       uris.push(t.uri);
+      tracks.push(t);
     }
     offset+=p.items.length;
     if(!p.next)break;
@@ -55,7 +57,68 @@ async function readPlaylist(access) {
   }
   const after=await meta();
   if(!before.snapshot_id||before.snapshot_id!==after.snapshot_id)throw Error('Playlist changed while reading; retry');
-  return {uris,snapshot:after.snapshot_id,owner:after.owner?.id};
+  return {uris,tracks,snapshot:after.snapshot_id,owner:after.owner?.id};
+}
+
+const norm = value => String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+const uriFor = id => 'spotify:track:'+id;
+function exactMatch(rank,t) {
+  const names=(rank.artistNames?.length?rank.artistNames:[rank.artist]).map(norm).filter(Boolean).sort();
+  const actual=(t.artists||[]).map(a=>norm(a.name)).filter(Boolean).sort();
+  return /^spotify:track:[A-Za-z0-9]{22}$/.test(t?.uri||'')&&norm(rank.name)===norm(t.name)&&names.length>0&&JSON.stringify(names)===JSON.stringify(actual);
+}
+function chooseMatch(rank, tracks, used) {
+  let matches=[...new Map(tracks.filter(t=>exactMatch(rank,t)&&!used.has(t.uri)&&t.is_playable!==false).map(t=>[t.uri,t])).values()];
+  if(rank.isrc&&matches.some(t=>norm(t.external_ids?.isrc)===norm(rank.isrc)))matches=matches.filter(t=>norm(t.external_ids?.isrc)===norm(rank.isrc));
+  if(matches.length>1&&rank.albumNames?.length) {
+    const albums=new Set(rank.albumNames.map(norm));
+    const preferred=matches.filter(t=>albums.has(norm(t.album?.name)));
+    if(preferred.length)matches=preferred;
+  }
+  if(matches.length>1&&rank.durationMs>0){
+    const preferred=matches.filter(t=>Math.abs(Number(t.duration_ms)-rank.durationMs)<=2000);
+    if(preferred.length)matches=preferred;
+  }
+  if(matches.length===1)return matches[0].uri;
+  if(matches.length>1&&matches[0].external_ids?.isrc&&matches.every(t=>t.external_ids?.isrc===matches[0].external_ids.isrc))return matches.map(t=>t.uri).sort()[0];
+  return null;
+}
+async function resolveTrack(rank, before, access, used){
+  const ids=[...new Set(rank.spotifyIds||[])].map(uriFor).filter(uri=>!used.has(uri));
+  const existing=ids.filter(uri=>before.uris.includes(uri));
+  if(existing.length===1)return existing[0];
+  const match=chooseMatch(rank,before.tracks,used);
+  if(match&&(!ids.length||ids.includes(match)))return match;
+  if(ids.length===1)return ids[0];
+  let details={};
+  try{
+    const response=await fetch('https://api.stats.fm/api/v1/tracks/'+encodeURIComponent(rank.id),{headers:{Accept:'application/json'}});
+    if(response.ok){const payload=await response.json();details=payload.item??payload.track??payload;}
+  }catch{}
+  const enriched={...rank,spotifyIds:[...new Set([...(rank.spotifyIds||[]),...extractSpotifyIds(details)])],isrc:rank.isrc||String(details.isrc??details.externalIds?.isrc??'')};
+  const candidates=enriched.spotifyIds.map(uriFor).filter(uri=>!used.has(uri));
+  const retained=candidates.filter(uri=>before.uris.includes(uri));
+  if(retained.length===1)return retained[0];
+  if(candidates.length===1)return candidates[0];
+  const query='track:"'+String(rank.name).replace(/"/g,'')+'" artist:"'+String(rank.artistNames?.[0]||rank.artist).replace(/"/g,'')+'"';
+  const result=await spotify(access,'/search?'+new URLSearchParams({q:query,type:'track',limit:'10'}));
+  const items=result.tracks?.items||[];
+  const filtered=candidates.length?items.filter(t=>candidates.includes(t.uri)):items;
+  const found=chooseMatch(enriched,filtered,used);
+  if(found)return found;
+  throw Error('unmatched_rank_'+rank.rank);
+}
+function safeSyncError(error) {
+  const message=String(error?.message||'');
+  if(/^(?:token_[a-z0-9_]+|(?:playlist|playlist_write|search|profile)_http_\d{3}|unmatched_rank_\d{1,3})$/.test(message))return message;
+  if(/stats\.fm/i.test(message))return 'stats_source_failed';
+  if(/duplicate|invalid target/i.test(message))return 'duplicate_or_invalid_items';
+  if(/concurrent|changed while/i.test(message))return 'playlist_changed';
+  if(/local or unavailable/i.test(message))return 'unavailable_playlist_item';
+  if(/expired/i.test(message))return 'sync_expired';
+  if(/ownership/i.test(message))return 'owner_mismatch';
+  if(/confirmation/i.test(message))return 'write_unconfirmed';
+  return 'sync_backend_error';
 }
 
 export class Top101Sync {
@@ -63,8 +126,19 @@ export class Top101Sync {
   async fetch(req) {
     const route=new URL(req.url).pathname, store=this.ctx.storage;
     if(route==='/status') {
-      const auth=await store.get('auth'), last=await store.get('status');
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null});
+      const auth=await store.get('auth');
+      let last=await store.get('status');
+      if(auth&&!this.busy&&last?.state!=='verified'&&await store.get('recoveryVersion')!==SYNC_VERSION){
+        this.busy=true;
+        try{
+          await store.put('recoveryVersion',SYNC_VERSION);
+          await store.delete('target');
+          last={state:'queued',lastSyncedAt:last?.lastSyncedAt||null};
+          await store.put('status',last);
+          await store.setAlarm(Date.now()+1000);
+        }finally{this.busy=false;}
+      }
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -80,6 +154,7 @@ export class Top101Sync {
         if(prior&&prior.account!==account)throw Error('owner_mismatch');
         await store.put('auth',{account,refresh:grant.refresh_token});
         await store.delete('target');
+        await store.put('recoveryVersion',SYNC_VERSION);
         await store.put('status',{state:'queued'});
         await store.setAlarm(Date.now()+1000);
         return json({connected:true});
@@ -92,7 +167,12 @@ export class Top101Sync {
       finally{this.busy=false;}
     }
     if(route==='/weekly'&&req.method==='POST') {
-      if(await store.get('auth')&&!this.busy&&!await store.getAlarm())await store.setAlarm(Date.now()+1000);
+      if(await store.get('auth')&&!this.busy&&!await store.getAlarm()){
+        await store.delete('target');
+        const last=await store.get('status');
+        await store.put('status',{state:'queued',lastSyncedAt:last?.lastSyncedAt||null});
+        await store.setAlarm(Date.now()+1000);
+      }
       return json({queued:true});
     }
     return json({error:'Not found'},404);
@@ -112,10 +192,24 @@ export class Top101Sync {
       if(before.owner!==auth.account)throw Error('Playlist ownership changed');
       let target=await store.get('target');
       if(!target){
-        // Freeze one cutoff for the whole reconciliation.
+        await store.put('status',{state:'syncing',stage:'ranking',lastSyncedAt:oldStatus?.lastSyncedAt||null});
         const ranked=await loadTop101({userId:STATS_USER,startMs:START,endMs:Date.now()});
-        target={uris:resolveTop101(ranked,before.uris),created:Date.now()};
+        if(ranked.length!==101||ranked.some((x,i)=>x.rank!==i+1))throw Error('stats.fm incomplete Top 101');
+        target={ranked,uris:[],created:Date.now(),originalSnapshot:before.snapshot};
         await store.put('target',target);
+      }
+      if(target.ranked&&target.uris.length<101){
+        if(target.originalSnapshot!==before.snapshot)throw Error('Concurrent playlist change detected');
+        const used=new Set(target.uris);
+        const stop=Math.min(101,target.uris.length+12);
+        for(let i=target.uris.length;i<stop;i++){
+          const uri=await resolveTrack(target.ranked[i],before,access,used);
+          if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri)||used.has(uri))throw Error('unmatched_rank_'+(i+1));
+          used.add(uri);target.uris.push(uri);
+        }
+        await store.put('target',target);
+        await store.put('status',{state:'syncing',stage:'matching',matched:target.uris.length,lastSyncedAt:oldStatus?.lastSyncedAt||null});
+        if(target.uris.length<101){await store.setAlarm(Date.now()+2000);return;}
         await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
       }
       if(Date.now()-target.created>24*3600000)throw Error('Sync target expired; reauthorize or wait for next weekly run');
@@ -135,16 +229,16 @@ export class Top101Sync {
         if(!result.snapshot_id)throw Error('No mutation confirmation');
         snapshot=result.snapshot_id;
       }
-      await store.put('status',{state:'syncing',lastSyncedAt:oldStatus?.lastSyncedAt||null});
-      await store.setAlarm(Date.now()+60000);
+      await store.put('status',{state:'syncing',stage:'writing',matched:101,remaining:Math.max(0,plan.ops.length-8),lastSyncedAt:oldStatus?.lastSyncedAt||null});
+      await store.setAlarm(Date.now()+2000);
     }catch(e){
       // Never guess missing track identities, and do not blindly repeat failed mutations.
       await store.delete('target');
       const reason=String(e.message||'');
-      const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401';
+      const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401'||reason==='playlist_write_http_401';
       if(reauth)await store.delete('auth');
-      await store.put('status',{state:reauth?'reauthorize':'needs_review',lastSyncedAt:oldStatus?.lastSyncedAt||null});
-      console.warn('Top101 sync stopped:',String(e.message||'Unknown error').slice(0,200));
+      await store.put('status',{state:reauth?'reauthorize':'needs_review',reason:safeSyncError(e),lastSyncedAt:oldStatus?.lastSyncedAt||null});
+      console.warn('Top101 sync stopped:',safeSyncError(e));
     }finally{this.busy=false;}
   }
 }
