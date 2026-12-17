@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<meta name="color-scheme" content="dark">
+<title>All-Time Top 101 · Dante's Spotify Power Rankings</title>
+<link rel="stylesheet" href="./assets/styles.css">
+<link rel="stylesheet" href="./assets/live-additions.css">
+<link rel="stylesheet" href="./assets/sort-modes.css">
+</head>
+<body>
+<div class="noise" aria-hidden="true"></div>
+<div class="top25-shell">
+<header class="top25-header">
+<div><a class="back-link" href="./index.html?category=songs&period=allTime">← BACK TO RANKINGS</a><h1 class="top25-title">ALL TIME <span>TOP 101</span></h1></div>
+<p class="top25-summary">November 1, 2020 to now. Ranked by 75% cumulative plays and 25% cumulative listening time.</p>
+</header>
+<div class="head">
+<div><h2>TOP 101 SONGS · ALL TIME</h2><div class="range" id="range" aria-live="polite">LOADING LIVE RANKINGS</div></div>
+<button class="refresh-btn" id="refresh">REFRESH LIVE ↻</button>
+</div>
+<div class="head"><a class="top25-link" href="https://open.spotify.com/playlist/2z2sua7oEGEhO1hWqY3NU7" target="_blank" rel="noopener noreferrer">OPEN TOP 101 IN SPOTIFY ↗</a></div>
+<main class="top25-list" id="rankings" aria-live="polite"><div class="top25-loading">Loading verified rankings…</div></main>
+<footer class="footer"><span>LIVE STATS.FM · ALL-TIME POWER SCORE</span><span id="updated">PLAYLIST EDIT ACCESS NOT CONNECTED</span></footer>
+</div>
+<script type="module" src="./assets/top101-page.mjs"></script>
+</body>
+</html>
