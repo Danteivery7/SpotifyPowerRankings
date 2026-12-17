@@ -9,7 +9,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-prefix-v5';
+const SYNC_VERSION = 'top101-trackfix-v6';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -84,6 +84,11 @@ function chooseMatch(rank, tracks, used) {
   return null;
 }
 async function resolveTrack(rank, before, access, used){
+  // stats.fm track 1791363 is an Apple-only record for this exact recording.
+  // Spotify lists the featured performer separately, so the title differs.
+  const verifiedCrossPlatform = {'1791363':'3qX1dqmDdmMvvfMVfsx4Bh'};
+  const explicit = verifiedCrossPlatform[rank.id];
+  if(explicit && !used.has(uriFor(explicit)))return uriFor(explicit);
   const ids=[...new Set(rank.spotifyIds||[])].map(uriFor).filter(uri=>!used.has(uri));
   const existing=ids.filter(uri=>before.uris.includes(uri));
   if(existing.length===1)return existing[0];
