@@ -9,7 +9,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-match-v3';
+const SYNC_VERSION = 'top101-direct-v4';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -123,6 +123,7 @@ function safeSyncError(error) {
 
 export class Top101Sync {
   constructor(ctx,env){this.ctx=ctx;this.env=env;this.busy=false;}
+  kick(){if(!this.busy)this.ctx.waitUntil(this.alarm());}
   async fetch(req) {
     const route=new URL(req.url).pathname, store=this.ctx.storage;
     if(route==='/status') {
@@ -138,11 +139,17 @@ export class Top101Sync {
           await store.setAlarm(Date.now()+1000);
         }finally{this.busy=false;}
       }
+      // Do not rely solely on an alarm to start or resume a queued job.
+      // Status polling can drive only the already authorized, pending fixed-playlist job.
+      if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)){
+        this.kick();
+      }
       return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
       this.busy=true;
+      let accepted=false;
       try {
         const {code,verifier}=await req.json();
         const grant=await token({grant_type:'authorization_code',code,code_verifier:verifier,redirect_uri:CALLBACK});
@@ -157,6 +164,7 @@ export class Top101Sync {
         await store.put('recoveryVersion',SYNC_VERSION);
         await store.put('status',{state:'queued'});
         await store.setAlarm(Date.now()+1000);
+        accepted=true;
         return json({connected:true});
       }catch(e){
         const message=String(e?.message||'');
@@ -164,7 +172,7 @@ export class Top101Sync {
         console.warn('Spotify connection failed:',safe);
         return json({error:safe},400);
       }
-      finally{this.busy=false;}
+      finally{this.busy=false;if(accepted)this.kick();}
     }
     if(route==='/weekly'&&req.method==='POST') {
       if(await store.get('auth')&&!this.busy&&!await store.getAlarm()){
@@ -172,19 +180,21 @@ export class Top101Sync {
         const last=await store.get('status');
         await store.put('status',{state:'queued',lastSyncedAt:last?.lastSyncedAt||null});
         await store.setAlarm(Date.now()+1000);
+        this.kick();
       }
       return json({queued:true});
     }
     return json({error:'Not found'},404);
   }
   async alarm(){
-    if(this.busy){await this.ctx.storage.setAlarm(Date.now()+60000);return;}
+    if(this.busy)return;
     this.busy=true;
     const store=this.ctx.storage;
     const oldStatus=await store.get('status');
     try{
       const auth=await store.get('auth');
-      if(!auth)return;
+      if(!auth||!['queued','syncing'].includes(oldStatus?.state))return;
+      await store.put('status',{...oldStatus,state:'syncing',stage:oldStatus?.stage||'reading'});
       const grant=await token({grant_type:'refresh_token',refresh_token:auth.refresh});
       if(grant.refresh_token)await store.put('auth',{account:auth.account,refresh:grant.refresh_token});
       const access=grant.access_token;
@@ -216,7 +226,7 @@ export class Top101Sync {
       const plan=planSync(before.uris,target.uris);
       if(!plan.ops.length){
         await store.delete('target');
-        await store.put('status',{state:'verified',lastSyncedAt:new Date().toISOString()});
+        await store.put('status',{state:'verified',matched:101,lastSyncedAt:new Date().toISOString()});
         return;
       }
       let snapshot=before.snapshot;
