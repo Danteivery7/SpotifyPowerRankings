@@ -18,19 +18,24 @@ const cookie = value => COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=L
 
 async function token(body) {
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...body,client_id:CLIENT})});
-  if(!r.ok) throw Error('Spotify authorization failed ('+r.status+')');
+  if(!r.ok) {
+    const data=await r.json().catch(()=>({}));
+    const allowed=['invalid_grant','invalid_client','invalid_request','unsupported_grant_type','invalid_scope'];
+    const reason=allowed.includes(data.error)?data.error:'http_'+r.status;
+    throw Error('token_'+reason);
+  }
   const data=await r.json();
   if(!data.access_token)throw Error('Spotify did not return an access token');
   return data;
 }
 async function spotify(access,path,method='GET',body) {
   const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+access,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
-  if(!r.ok)throw Error('Spotify request failed ('+r.status+')');
+  if(!r.ok)throw Error((path==='/me'?'profile':'playlist')+'_http_'+r.status);
   return r.json();
 }
 async function owner(access) {
   const [me,list]=await Promise.all([spotify(access,'/me'),spotify(access,playlistPath+'?fields=id,owner(id),snapshot_id')]);
-  if(!me.id||list.id!==PLAYLIST||list.owner?.id!==me.id)throw Error('Sign in using the owner of the selected Top 101 playlist');
+  if(!me.id||list.id!==PLAYLIST||list.owner?.id!==me.id)throw Error('owner_mismatch');
   return me.id;
 }
 async function readPlaylist(access) {
@@ -62,23 +67,28 @@ export class Top101Sync {
       return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null});
     }
     if(route==='/authorize'&&req.method==='POST') {
-      if(this.busy)return json({error:'Sync busy; try again'},409);
+      if(this.busy)return json({error:'sync_busy'},409);
       this.busy=true;
       try {
         const {code,verifier}=await req.json();
         const grant=await token({grant_type:'authorization_code',code,code_verifier:verifier,redirect_uri:CALLBACK});
-        if(!grant.refresh_token)throw Error('No refresh permission returned');
+        if(!grant.refresh_token)throw Error('missing_refresh_token');
         const scopes=new Set((grant.scope||'').split(' '));
-        if(!SCOPES.split(' ').every(x=>scopes.has(x)))throw Error('Required playlist permissions were not approved');
+        if(!SCOPES.split(' ').every(x=>scopes.has(x)))throw Error('missing_scopes');
         const account=await owner(grant.access_token);
         const prior=await store.get('auth');
-        if(prior&&prior.account!==account)throw Error('Account mismatch');
+        if(prior&&prior.account!==account)throw Error('owner_mismatch');
         await store.put('auth',{account,refresh:grant.refresh_token});
         await store.delete('target');
         await store.put('status',{state:'queued'});
         await store.setAlarm(Date.now()+1000);
         return json({connected:true});
-      }catch(e){return json({error:'Could not authorize the owner of the selected playlist. Check Spotify consent and the registered callback.'},400);}
+      }catch(e){
+        const message=String(e?.message||'');
+        const safe=/^(token_(invalid_grant|invalid_client|invalid_request|unsupported_grant_type|invalid_scope|http_\d{3})|(profile|playlist)_http_\d{3}|owner_mismatch|missing_scopes|missing_refresh_token)$/.test(message)?message:'backend_error';
+        console.warn('Spotify connection failed:',safe);
+        return json({error:safe},400);
+      }
       finally{this.busy=false;}
     }
     if(route==='/weekly'&&req.method==='POST') {
@@ -130,7 +140,10 @@ export class Top101Sync {
     }catch(e){
       // Never guess missing track identities, and do not blindly repeat failed mutations.
       await store.delete('target');
-      await store.put('status',{state:'needs_review',lastSyncedAt:oldStatus?.lastSyncedAt||null});
+      const reason=String(e.message||'');
+      const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401';
+      if(reauth)await store.delete('auth');
+      await store.put('status',{state:reauth?'reauthorize':'needs_review',lastSyncedAt:oldStatus?.lastSyncedAt||null});
       console.warn('Top101 sync stopped:',String(e.message||'Unknown error').slice(0,200));
     }finally{this.busy=false;}
   }
@@ -145,18 +158,27 @@ export default {
     if(url.pathname==='/spotify/connect'&&req.method==='GET'){
       const state=random(), verifier=random();
       const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      const p=new URLSearchParams({client_id:CLIENT,response_type:'code',redirect_uri:CALLBACK,scope:SCOPES,state,code_challenge_method:'S256',code_challenge:challenge,show_dialog:'true'});
+      const p=new URLSearchParams({client_id:CLIENT,response_type:'code',redirect_uri:CALLBACK,scope:SCOPES,state,code_challenge_method:'S256',code_challenge:challenge,show_dialog:'false'});
       return new Response(null,{status:302,headers:{Location:'https://accounts.spotify.com/authorize?'+p,'Set-Cookie':cookie(state+'.'+verifier),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
     }
     if(url.pathname==='/callback'&&req.method==='GET'){
       const [state,verifier]=(cookies(req)[COOKIE]||'').split('.');
       const code=url.searchParams.get('code');
-      let result='failed';
-      if(code&&state&&verifier&&state===url.searchParams.get('state')){
-        const r=await stub(env).fetch('https://internal/authorize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,verifier})});
-        if(r.ok)result='connected';
+      let result='failed', reason='missing_code';
+      if(url.searchParams.get('error')==='access_denied')reason='access_denied';
+      else if(code){
+        if(!state||!verifier)reason='missing_session';
+        else if(state!==url.searchParams.get('state'))reason='state_mismatch';
+        else{
+          try{
+            const r=await stub(env).fetch('https://internal/authorize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,verifier})});
+            if(r.ok){result='connected';reason='';}
+            else{const body=await r.json().catch(()=>({}));reason=body.error||'backend_error';}
+          }catch{reason='backend_error';}
+        }
       }
-      return new Response(null,{status:303,headers:{Location:ORIGIN+'/top101.html?spotify='+result,'Set-Cookie':cookie(''),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+      const params=new URLSearchParams({spotify:result,...(reason?{reason}:{})});
+      return new Response(null,{status:303,headers:{Location:ORIGIN+'/top101.html?'+params,'Set-Cookie':cookie(''),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
     }
     return env.ASSETS.fetch(req);
   },
