@@ -1,0 +1,37 @@
+name: Diagnose Spotify production route
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/diagnose-top101.yml'
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read production HTTP status
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, json
+          base='https://spotifypowerrankings.danteivery88.workers.dev'
+          for path in ['/', '/top101.html', '/spotify/status']:
+              try:
+                  response=urllib.request.urlopen(urllib.request.Request(base+path,headers={'User-Agent':'Mozilla/5.0','Accept':'application/json,text/html'}),timeout=10)
+              except urllib.error.HTTPError as e:
+                  response=e
+              except Exception as e:
+                  print(path, type(e).__name__, str(e)[:200], flush=True)
+                  continue
+              print(path, 'HTTP', response.code, 'type', response.headers.get('Content-Type'), 'server', response.headers.get('Server'), flush=True)
+              body=response.read(4096).decode('utf-8','replace')
+              if path=='/spotify/status':
+                  try:
+                      d=json.loads(body)
+                      print(json.dumps({k:d.get(k) for k in ('connected','status','version','reason','stage','matched','lastSyncedAt')}),flush=True)
+                  except ValueError:
+                      import re
+                      print('HTML title:', re.findall(r'<title[^>]*>(.*?)</title>',body,re.I|re.S)[:1],flush=True)
+                      print('Cloudflare errors:',re.findall(r'(?:Error|error code)\s*[: ]\s*\d{3,4}',body,re.I)[:5],flush=True)
+          PY
