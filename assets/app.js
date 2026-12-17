@@ -16,6 +16,7 @@ const playlists = [
   { name: 'P1', id: '44rjeQwL3zcZJY4h1RWxGv', url: 'https://open.spotify.com/playlist/44rjeQwL3zcZJY4h1RWxGv?si=73e2dad69e124960&pt=139c8cb31efc0ec19d7ebda26e39d79f' },
   { name: '720S', id: '7u6vXVHXiZXY64MGiWPLgd', url: 'https://open.spotify.com/playlist/7u6vXVHXiZXY64MGiWPLgd?si=d64caeeb69d64ef0&pt=77d60c2d1e4974100cb1d76ed9c6face' },
   { name: 'Repeat Rewind', id: '37i9dQZF1EpPWup4plZPDb', url: 'https://open.spotify.com/playlist/37i9dQZF1EpPWup4plZPDb?si=2b328c1d3d1c4283' },
+  { name: 'All-Time Top 101', id: '2z2sua7oEGEhO1hWqY3NU7', url: 'https://open.spotify.com/playlist/2z2sua7oEGEhO1hWqY3NU7' },
 ];
 const validCategories = ['songs', 'artists', 'albums'];
 const validPeriods = ['week', 'month', 'year', 'allTime', 'custom'];
