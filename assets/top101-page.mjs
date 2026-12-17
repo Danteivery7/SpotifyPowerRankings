@@ -25,3 +25,23 @@ async function load() {
 }
 $('refresh').onclick = load;
 load();
+
+async function connectionStatus(){
+  const status = $('syncStatus'), link = $('connectSpotify');
+  try{
+    const response = await fetch('/spotify/status',{cache:'no-store'});
+    if(!response.ok || !response.headers.get('content-type')?.includes('application/json'))throw Error('Backend not deployed');
+    const data=await response.json();
+    if(typeof data.connected!=='boolean')throw Error('Unexpected connection status');
+    link.hidden=false;
+    link.textContent=data.connected?'REAUTHORIZE SPOTIFY →':'CONNECT SPOTIFY →';
+    const outcome=new URLSearchParams(location.search).get('spotify');
+    const messages={queued:'Authorized. First sync queued.',syncing:'Playlist synchronization in progress.',verified:'Playlist synchronized and verified.',needs_review:'Sync stopped safely. Review is required before completion.',not_connected:'Connect your playlist owner account to enable automatic updates.'};
+    status.textContent=(outcome==='failed'?'Authorization was not completed. ':'')+(messages[data.status]||'Connection status unknown.')+(data.lastSyncedAt?' Last verified: '+new Date(data.lastSyncedAt).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET.':'');
+    $('updated').textContent=data.connected?'SPOTIFY CONNECTED · SUNDAY SYNC':'PLAYLIST EDIT ACCESS NOT CONNECTED';
+  }catch{
+    link.hidden=true;
+    status.textContent='The secure Spotify synchronization backend is not available on this deployment yet.';
+  }
+}
+connectionStatus();
