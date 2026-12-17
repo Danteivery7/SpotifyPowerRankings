@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-rebuild-v7';
+const SYNC_VERSION = 'top101-rebuild-v8';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -99,7 +99,8 @@ async function resolveTrack(rank, before, access, used){
   const match=chooseMatch(rank,before.tracks,used);
   if(match)return match;
   if(ids.length===1)return ids[0];
-  if(existing.length>1){const at=before.uris[rank.rank-1];if(existing.includes(at))return at;}
+  if(existing.length>1)return existing.sort((a,b)=>before.uris.indexOf(a)-before.uris.indexOf(b))[0];
+  if(ids.length>1)return ids[0];
   let details={};
   try{
     const response=await fetch('https://api.stats.fm/api/v1/tracks/'+encodeURIComponent(rank.id),{headers:{Accept:'application/json'}});
@@ -109,8 +110,8 @@ async function resolveTrack(rank, before, access, used){
   const candidates=enriched.spotifyIds.map(uriFor).filter(uri=>!used.has(uri));
   const retained=candidates.filter(uri=>before.uris.includes(uri));
   if(retained.length===1)return retained[0];
-  if(retained.length>1){const at=before.uris[rank.rank-1];if(retained.includes(at))return at;}
-  if(candidates.length===1)return candidates[0];
+  if(retained.length>1)return retained.sort((a,b)=>before.uris.indexOf(a)-before.uris.indexOf(b))[0];
+  if(candidates.length)return candidates[0];
   const searchTitle=String(rank.name).replace(/\s*[\[(](?:feat\.?|ft\.?|featuring|with)\s+[^)\]]+[\])]\s*$/i,'').trim();
   const query='track:"'+searchTitle.replace(/"/g,'')+'" artist:"'+String(rank.artistNames?.[0]||rank.artist).replace(/"/g,'')+'"';
   const result=await spotify(access,'/search?'+new URLSearchParams({q:query,type:'track',limit:'10'}));
@@ -136,12 +137,9 @@ async function confirmUnchanged(access,before,account){
 }
 async function publishVerified(store,target,actual){
   if(!equal(actual.uris,target.uris)||actual.uris.length!==101||new Set(actual.uris).size!==101)throw Error('No mutation confirmation');
-  const previous=await store.get('published');
-  let prior=await store.get('previousPublished');
-  if(previous&&previous.week!==target.week){prior=previous;await store.put('previousPublished',previous);}
-  const previousRanks=new Map((prior?.items||[]).map(x=>[x.spotifyUri,x.rank]));
-  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],movement:prior?(previousRanks.has(target.uris[i])?previousRanks.get(target.uris[i])-x.rank:'new'):null}));
-  await store.put('published',{week:target.week,asOf:target.cutoff,items});
+  const previousRanks=new Map((target.previousRanks||[]).map(x=>[x.id,x.rank]));
+  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
+  await store.put('published',{week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
   await store.put('rebuildComplete',true);
   await store.delete('target');
   await store.put('status',{state:'verified',matched:101,playlistCount:101,lastSyncedAt:new Date().toISOString(),writes:target.writes||0});
@@ -241,11 +239,18 @@ export class Top101Sync {
       if(before.owner!==auth.account)throw Error('Playlist ownership changed');
       let target=await store.get('target');
       if(!target){
-        await store.put('status',{state:'syncing',stage:'ranking',lastSyncedAt:oldStatus?.lastSyncedAt||null});
+        await store.put('status',{state:'syncing',stage:'ranking',weekly:!!oldStatus.weekly,lastSyncedAt:oldStatus?.lastSyncedAt||null});
         const cutoff=oldStatus.weekly?sundayCutoff():Date.now();
         const ranked=await loadTop101({userId:STATS_USER,startMs:START,endMs:cutoff});
         if(ranked.length!==101||ranked.some((x,i)=>x.rank!==i+1))throw Error('stats.fm incomplete Top 101');
-        target={ranked,uris:[],created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),writes:0,rebuild:!await store.get('rebuildComplete')};
+        const comparisonCutoff=oldStatus.weekly?shiftEasternDays(cutoff,-7):sundayCutoff(cutoff);
+        let previousRanks=null;
+        try{
+          const last=await store.get('published');
+          const prior=last?.asOf===comparisonCutoff?last.items:await loadTop101({userId:STATS_USER,startMs:START,endMs:comparisonCutoff});
+          if(prior.length===101)previousRanks=prior.map(x=>({id:x.id,rank:x.rank}));
+        }catch{/* Missing comparison does not block the playlist or create invented arrows. */}
+        target={ranked,uris:[],created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:!await store.get('rebuildComplete')};
         await store.put('target',target);
       }
       if(target.ranked&&target.uris.length<101){
