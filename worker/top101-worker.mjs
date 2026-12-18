@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-complete-v10';
+const SYNC_VERSION = 'top101-albums-v11';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -138,6 +138,139 @@ function chooseMatch(rank,tracks,used){
     .sort((a,b)=>b.score-a.score||String(a.t.uri).localeCompare(String(b.t.uri)));
   return candidates[0]?.t.uri||null;
 }
+// Canonical album overrides are keyed by song identity, never chart position.
+const albums = {
+  'dawn fm':['2nLOHgzXzwFEpl62zAgCEC'],
+  'starboy':['2ODvWsOgouMbaA5xf0RkJe'],
+  'after hours':['4yP0hdKOZPNshxUOjY0cZj','03NCvBIGqzLPhLoi4pDb3L'],
+  'beauty behind the madness':['0P3oVJBFOv3TDXlYRhGL7s','7q6thErM1TVz3wu46kynOe'],
+  'graduation':['3SZr5Pco2oqKFORCP3WNj9','0TkH5xirnI8LCHYusFZT5X','6V0srAdQfEIarFvIxAYilH'],
+  'my beautiful dark twisted fantasy':['20r762YmB5HeofjMCiPMLv'],
+  'kanye west presents good music cruel summer':['0cGgwoMge4N2zpTiP2GU6d','6ijvs54NaN3QNdXFVFtVOM'],
+  'king':['0JE9TV4FzzTScTS0lJBeph','5EzUsu5KbmTvzJQn9RlbYH'],
+  'urban legend':['1oFucub5OjyG4XPsDUzhil'],
+  'illmatic':['3kEtdS2pH6hKcMU9Wioob1','4m8hVl40EM4vOU4LR6a8Sr'],
+  'planet pit':['342dR8uYIvPHnzCBiN42AY']
+};
+// Include deliberately different source metadata (e.g. the longer Dawn FM
+// album recording and the original Cruel Summer Clique, not a chopped remix).
+const albumRules = [
+  ['the weeknd','Dawn FM',['Dawn FM','Gasoline','How Do I Make You Love Me?','Take My Breath','Sacrifice','Out of Time','Is There Someone Else?','Less Than Zero','I Heard You’re Married']],
+  ['the weeknd','Starboy',['Starboy','Party Monster','False Alarm','Reminder','Rockin’','Secrets','True Colors','Sidewalks','Six Feet Under','Love To Lay','A Lonely Night','Attention','Ordinary Life','Nothing Without You','Die For You','I Feel It Coming','All I Know']],
+  ['the weeknd','After Hours',['After Hours','Blinding Lights','Save Your Tears','Heartless','In Your Eyes','Hardest To Love','Scared To Live']],
+  ['the weeknd','Beauty Behind The Madness',['The Hills','In The Night','Losers']],
+  ['kanye west','Graduation',['Stronger','Can’t Tell Me Nothing','I Wonder','Good Morning','Champion','Good Life','Homecoming']],
+  ['kanye west','My Beautiful Dark Twisted Fantasy',['POWER','Monster','All Of The Lights']],
+  ['kanye west','Kanye West Presents Good Music Cruel Summer',['Clique',"Don't Like.1",'Mercy.1','The One']],
+  ['kanye west','The College Dropout',['Through the Wire','Slow Jamz']],
+  ['t i','King',['What You Know','Top Back']],
+  ['t i','Urban Legend',['Bring Em Out']],
+  ['t i','Paper Trail',['Whatever You Like','Dead And Gone','Ready For Whatever']],
+  ['nas','Illmatic',['N.Y. State of Mind']],
+  ['mobb deep','The Infamous',['Shook Ones, Pt. II']],
+  ['pitbull','Planet Pit',['International Love']],
+  ['mark ronson','Uptown Special',['Uptown Funk']],
+  ['lil wayne','I Am Not A Human Being',['Right Above It']],
+  ['big sean','What You Expect',['What A Life']],
+  ['dmx','The Definition of X: The Pick of the Litter',[]]
+];
+function albumKey(v){return clean(v).replace(/\s+(?:deluxe(?: edition| version)?|expanded edition|anniversary edition|explicit version|edited version|remastered(?: \d+)?)$/,'').trim();}
+function preferredAlbum(rank){
+  const title=titleBase(rank.name), people=clean(rank.artist);
+  for(const [artist,album,titles] of albumRules){
+    if((people.includes(artist)||rank.id==='2752480'&&artist==='kanye west')&&titles.some(t=>titleBase(t)===title))return {name:album,key:albumKey(album),strict:true};
+  }
+  const source=(rank.albumNames||[]).find(a=>albumKey(a)!==title&&!/\bsingle\b|official music video|greatest hits|itunes originals|v cast|screwed|chopped/i.test(a));
+  return source?{name:source,key:albumKey(source),strict:false}:null;
+}
+function playable(t){return !!t&&t.is_playable!==false&&!t.restrictions?.reason&&/^spotify:track:[A-Za-z0-9]{22}$/.test(t.uri||'');}
+function songIdentity(rank,t,preference){
+  if(!playable(t))return false;
+  const name=titleBase(rank.name),actual=titleBase(t.name);
+  if(name!==actual)return false;
+  const expected=(rank.artistNames?.length?rank.artistNames:rank.artist?[rank.artist]:[]).map(clean).filter(Boolean);
+  if(rank.id==='2752480'&&!expected.length)expected.push('kanye west');
+  const artist=(t.artists||[]).map(a=>clean(a.name));
+  const core=expected.filter(a=>a!=='dj molasses'&&a!=='drama');
+  if(!core.length||!core.some(a=>artist.includes(a)))return false;
+  if(!preference?.strict&&!core.every(a=>artist.includes(a))&&!clean(rank.name).includes(artist[0]||'__'))return false;
+  return true;
+}
+function albumMatches(t,preference){
+  return preference&&albumKey(t?.album?.name)===preference.key;
+}
+function chooseAlbumVersion(rank,tracks,used,preference){
+  const valid=tracks.filter(t=>songIdentity(rank,t,preference)&&!used.has(t.uri));
+  return valid.sort((a,b)=>{
+    const score=t=>(albumMatches(t,preference)?100:0)+(t.album?.album_type==='album'?25:0)+(t.explicit?5:0)
+      -(t.album?.name?.match(/deluxe|remaster|anniversary|edited|alternate world/i)?3:0);
+    return score(b)-score(a)||String(a.uri).localeCompare(String(b.uri));
+  })[0]||null;
+}
+async function albumTracks(access,id,name,cache){
+  if(cache.has(id))return cache.get(id);
+  const found=[];
+  for(let offset=0;offset<100;){
+    const page=await spotify(access,'/albums/'+id+'/tracks?limit=10&offset='+offset);
+    for(const t of page.items||[])found.push({...t,album:{id,name,album_type:'album'}});
+    if(!page.next||!page.items?.length)break;
+    offset+=page.items.length;
+  }
+  cache.set(id,found);
+  return found;
+}
+async function resolveAlbumTrack(rank,before,access,used,prior,cache){
+  const preference=preferredAlbum(rank);
+  // If the album version is already there, keep it; avoid needless weekly churn.
+  const same=before.tracks.filter(t=>songIdentity(rank,t,preference)&&!used.has(t.uri));
+  const explicit=preference?.strict;
+  const preferred=same.filter(t=>albumMatches(t,preference));
+  const priorUri=prior?.[rank.id];
+  const existing=chooseAlbumVersion(rank,preferred,used,preference);
+  // Track-length override is essential for Take My Breath.
+  const correctLength=t=>titleBase(rank.name)!=='take my breath'||!clean(rank.artist).includes('the weeknd')||Number(t.duration_ms)>=330000;
+  if(existing&&correctLength(existing)&&(!explicit||!albums[preference.key]||albums[preference.key].includes(existing.album?.id)))return existing.uri;
+  // A prior result is useful only after re-checking its album and availability.
+  if(!preference&&same.some(t=>t.uri===priorUri))return priorUri;
+  if(preference&&albums[preference.key]){
+    for(const id of albums[preference.key]){
+      try{
+        const list=await albumTracks(access,id,preference.name,cache);
+        const hit=chooseAlbumVersion(rank,list.filter(correctLength),used,preference);
+        if(hit)return hit.uri;
+      }catch(e){if(/http_429|http_401/.test(e.message))throw e;}
+    }
+  }
+  // Generic album preference for all new songs, not just today's examples.
+  // Search when the source is a single or compilation, or the current edition
+  // is unavailable. Never accept unrelated titles just to fill a chart slot.
+  if(!preference&&same.some(t=>t.album?.album_type==='album'&&correctLength(t)))return chooseAlbumVersion(rank,same.filter(t=>t.album?.album_type==='album'&&correctLength(t)),used,null).uri;
+  const name=titleBase(rank.name);
+  const artist=(rank.artistNames||[]).find(a=>a!=='DJ Molasses'&&a!=='Drama')||rank.artist||(rank.id==='2752480'?'Kanye West':'');
+  const q=preference?'track:'+name+' album:'+preference.name:name+' '+artist;
+  let catalog=[];
+  try{
+    const result=await spotify(access,'/search?'+new URLSearchParams({q,type:'track',limit:'10'}));
+    catalog=result.tracks?.items||[];
+  }catch(e){if(/http_429|http_401/.test(e.message))throw e;}
+  const all=[...same,...catalog].filter(correctLength);
+  const wanted=preference?all.filter(t=>albumMatches(t,preference)):all.filter(t=>t.album?.album_type==='album');
+  const hit=chooseAlbumVersion(rank,wanted,used,preference);
+  if(hit)return hit.uri;
+  if(explicit)return null; // user-selected canonical release is not optional
+  // No album exists for some legitimate single/remix releases. Retain an
+  // identified playable recording, otherwise validate a provider ID by metadata.
+  const good=chooseAlbumVersion(rank,all,used,preference);
+  if(good)return good.uri;
+  const uri=await resolveTrack(rank,before,access,used,{});
+  if(!uri)return null;
+  const existingTrack=before.tracks.find(t=>t.uri===uri);
+  if(existingTrack)return songIdentity(rank,existingTrack,preference)?uri:null;
+  try{
+    const meta=await spotify(access,'/tracks/'+uri.slice(14));
+    return songIdentity(rank,meta,preference)&&correctLength(meta)?uri:null;
+  }catch(e){if(/http_429|http_401/.test(e.message))throw e;return null;}
+}
 async function resolveTrack(rank,before,access,used,prior){
   // Prefer a previously verified URI or the matching recording already in the
   // playlist, not a new edition of a song merely because stats.fm lists another ID.
@@ -195,11 +328,11 @@ async function confirmUnchanged(access,before,account){
 async function publishVerified(store,target,actual){
   if(!equal(actual.uris,target.uris)||actual.uris.length!==101||new Set(actual.uris).size!==101)throw Error('No mutation confirmation');
   const previousRanks=new Map((target.previousRanks||[]).map(x=>[x.id,x.rank]));
-  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
+  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
   await store.put('published',{week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
   await store.put('rebuildComplete',true);
   await store.delete('target');
-  await store.put('status',{state:'verified',matched:101,playlistCount:101,lastSyncedAt:new Date().toISOString(),writes:target.writes||0});
+  await store.put('status',{state:'verified',matched:101,playlistCount:101,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to)});
 }
 function safeSyncError(error) {
   const message=String(error?.message||'');
@@ -235,10 +368,10 @@ export class Top101Sync {
       }
       // Do not rely solely on an alarm to start or resume a queued job.
       // Status polling can drive only the already authorized, pending fixed-playlist job.
-      if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)){
+      if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
         this.kick();
       }
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],version:SYNC_VERSION});
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -270,6 +403,8 @@ export class Top101Sync {
     }
     if(route==='/weekly'&&req.method==='POST') {
       const last=await store.get('status');
+      const published=await store.get('published');
+      if(published?.asOf===sundayCutoff()&&last?.state==='verified')return json({queued:false,unchanged:true});
       if(await store.get('auth')&&!this.busy&&!['queued','syncing'].includes(last?.state)){
         await store.delete('target');
         await store.put('status',{state:'queued',weekly:true,lastSyncedAt:last?.lastSyncedAt||null});
@@ -309,16 +444,17 @@ export class Top101Sync {
         }catch{/* Missing comparison does not block the playlist or create invented arrows. */}
         const published=await store.get('published');
         const prior=Object.fromEntries((published?.items||[]).map(x=>[x.id,x.spotifyUri]));
-        target={ranked,uris:[],unmatched:[],prior,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:!await store.get('rebuildComplete')};
+        target={ranked,uris:[],unmatched:[],prior,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:before.uris.length!==101};
         await store.put('target',target);
       }
       if(target.ranked&&target.uris.length<101){
         if(target.originalSnapshot!==before.snapshot)throw Error('Concurrent playlist change detected');
         const used=new Set(target.uris);
-        const stop=Math.min(101,target.uris.length+6);
+        const cache=new Map();
+        const stop=Math.min(101,target.uris.length+3);
         for(let i=target.uris.length;i<stop;i++){
           const item=target.ranked[i];
-          const uri=await resolveTrack(item,before,access,used,target.prior);
+          const uri=await resolveAlbumTrack(item,before,access,used,target.prior,cache);
           if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri||'')||used.has(uri)){
             target.unmatched.push({rank:item.rank,id:item.id,name:item.name,artist:item.artist});
             target.uris.push(null);
@@ -329,6 +465,8 @@ export class Top101Sync {
         if(target.uris.length<101){await store.setAlarm(Date.now()+2000);return;}
         if(target.unmatched.length){await store.put('status',{state:'needs_review',reason:'unmatched_catalog_tracks',matched:target.uris.filter(Boolean).length,unmatched:target.unmatched,playlistCount:before.uris.length,lastSyncedAt:oldStatus?.lastSyncedAt||null});return;}
         await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
+        target.changes=target.ranked.map((x,i)=>({rank:x.rank,name:x.name,from:before.tracks[i]?.album?.name||null,oldUri:before.uris[i],newUri:target.uris[i]})).filter(x=>x.oldUri!==x.newUri);
+        await store.put('target',target);
       }
       if(Date.now()-target.created>24*3600000)throw Error('Sync target expired; reauthorize or wait for next weekly run');
       if(target.uris.length!==101||target.uris.some(uri=>!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri||''))||new Set(target.uris).size!==101)throw Error('Invalid target');
@@ -336,7 +474,7 @@ export class Top101Sync {
       // Initial clean rebuild (also handles pre-existing duplicate IDs).
       // Replace the first 100 in one request, rather than leaving an empty playlist.
       // The 101st is appended only after checking the actual first 100.
-      if(target.rebuild||new Set(before.uris).size!==before.uris.length){
+      if(new Set(before.uris).size!==before.uris.length){
         const first=target.uris.slice(0,100);
         if(!equal(before.uris,first)){
           await confirmUnchanged(access,before,auth.account);
@@ -371,8 +509,11 @@ export class Top101Sync {
       await store.setAlarm(Date.now()+2000);
     }catch(e){
       // Never guess missing track identities, and do not blindly repeat failed mutations.
-      await store.delete('target');
+      const target=await store.get('target');
       const reason=String(e.message||'');
+      const transient=/http_(429|5\d\d)|Playlist changed while reading|No mutation confirmation/.test(reason);
+      if(target&&transient&&(target.retries||0)<4){target.retries=(target.retries||0)+1;await store.put('target',target);await store.put('status',{...oldStatus,state:'syncing',stage:'retrying',reason:safeSyncError(e),matched:target.uris?.filter(Boolean).length??null});await store.setAlarm(Date.now()+60000*target.retries);return;}
+      await store.delete('target');
       const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401'||reason==='playlist_write_http_401';
       if(reauth)await store.delete('auth');
       await store.put('status',{state:reauth?'reauthorize':'needs_review',reason:safeSyncError(e),lastSyncedAt:oldStatus?.lastSyncedAt||null});
