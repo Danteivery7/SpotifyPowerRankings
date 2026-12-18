@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-albums-v11';
+const SYNC_VERSION = 'top101-final-v12';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -51,7 +51,7 @@ async function readPlaylist(access) {
       if(row.is_local||t?.is_local||!/^spotify:track:[A-Za-z0-9]{22}$/.test(t?.uri||''))throw Error('Playlist contains a local or unavailable item');
       const stableUri=/^spotify:track:[A-Za-z0-9]{22}$/.test(t.linked_from?.uri||'')?t.linked_from.uri:t.uri;
       uris.push(stableUri);
-      tracks.push({...t,uri:stableUri});
+      tracks.push({...t,uri:stableUri,actualUri:t.uri});
     }
     offset+=p.items.length;
     if(!p.next)break;
@@ -219,8 +219,24 @@ async function albumTracks(access,id,name,cache){
   cache.set(id,found);
   return found;
 }
+const FULL_TAKE_MY_BREATH='spotify:track:2vgUijXOTRMnWXDtvgMp2b';
+function isTakeMyBreath(rank){return titleBase(rank.name)==='take my breath'&&clean(rank.artist).includes('the weeknd');}
+function isFullTakeMyBreath(t){return t?.name?.trim()==='Take My Breath'&&t?.duration_ms>=330000&&t.duration_ms<=350000&&albumKey(t.album?.name)==='dawn fm'&&playable(t);}
 async function resolveAlbumTrack(rank,before,access,used,prior,cache){
   const preference=preferredAlbum(rank);
+  // Permanent exact-recording override. No single, radio edit or short version.
+  if(isTakeMyBreath(rank)){
+    if(used.has(FULL_TAKE_MY_BREATH))return null;
+    const current=before.tracks.find(t=>t.uri===FULL_TAKE_MY_BREATH&&isFullTakeMyBreath(t));
+    if(current)return FULL_TAKE_MY_BREATH;
+    try{
+      const album=await albumTracks(access,'2nLOHgzXzwFEpl62zAgCEC','Dawn FM',cache);
+      const exact=album.find(t=>t.track_number===4&&isFullTakeMyBreath(t)&&!used.has(t.uri));
+      if(exact)return exact.uri;
+    }catch(e){if(/http_429|http_401|http_5\d\d/.test(e.message))throw e;}
+    // Independently verified Spotify catalog ID for track four of Dawn FM.
+    return FULL_TAKE_MY_BREATH;
+  }
   // If the album version is already there, keep it; avoid needless weekly churn.
   const same=before.tracks.filter(t=>songIdentity(rank,t,preference)&&!used.has(t.uri));
   const explicit=preference?.strict;
@@ -327,12 +343,14 @@ async function confirmUnchanged(access,before,account){
 }
 async function publishVerified(store,target,actual){
   if(!equal(actual.uris,target.uris)||actual.uris.length!==101||new Set(actual.uris).size!==101)throw Error('No mutation confirmation');
+  const takeIndex=target.ranked.findIndex(isTakeMyBreath);
+  if(takeIndex>=0&&!isFullTakeMyBreath(actual.tracks[takeIndex]))throw Error('take_my_breath_version_unconfirmed');
   const previousRanks=new Map((target.previousRanks||[]).map(x=>[x.id,x.rank]));
-  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
+  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyTitle:actual.tracks[i]?.name||null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
   await store.put('published',{week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
   await store.put('rebuildComplete',true);
   await store.delete('target');
-  await store.put('status',{state:'verified',matched:101,playlistCount:101,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to)});
+  await store.put('status',{state:'verified',matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to)});
 }
 function safeSyncError(error) {
   const message=String(error?.message||'');
@@ -343,6 +361,7 @@ function safeSyncError(error) {
   if(/local or unavailable/i.test(message))return 'unavailable_playlist_item';
   if(/expired/i.test(message))return 'sync_expired';
   if(/ownership/i.test(message))return 'owner_mismatch';
+  if(message==='take_my_breath_version_unconfirmed')return message;
   if(/confirmation/i.test(message))return 'write_unconfirmed';
   return 'sync_backend_error';
 }
@@ -371,7 +390,7 @@ export class Top101Sync {
       if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
         this.kick();
       }
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],version:SYNC_VERSION});
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -471,47 +490,58 @@ export class Top101Sync {
       if(Date.now()-target.created>24*3600000)throw Error('Sync target expired; reauthorize or wait for next weekly run');
       if(target.uris.length!==101||target.uris.some(uri=>!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri||''))||new Set(target.uris).size!==101)throw Error('Invalid target');
       if(equal(before.uris,target.uris)){await publishVerified(store,target,before);return;}
-      // Initial clean rebuild (also handles pre-existing duplicate IDs).
-      // Replace the first 100 in one request, rather than leaving an empty playlist.
-      // The 101st is appended only after checking the actual first 100.
-      if(new Set(before.uris).size!==before.uris.length){
-        const first=target.uris.slice(0,100);
-        if(!equal(before.uris,first)){
-          await confirmUnchanged(access,before,auth.account);
-          const result=await spotify(access,playlistPath+'/items','PUT',{uris:first});
-          if(!result.snapshot_id)throw Error('No mutation confirmation');
-          target.writes++;
-          await store.put('target',target);
+      // Never issue two edits against a stale Spotify snapshot. Each batch
+      // does exactly one edit, then re-reads the actual playlist before planning
+      // the next. The persisted pending write prevents a duplicate POST when
+      // Spotify's read API has not caught up.
+      if(target.pending){
+        if(equal(before.uris,target.pending.before)){
+          if(Date.now()-target.pending.at<90000){
+            await store.put('status',{state:'syncing',stage:'retrying',matched:101,playlistCount:before.uris.length});
+            await store.setAlarm(Date.now()+5000);return;
+          }
+          // An unconfirmed write is not blindly repeated. Leave the actual list
+          // intact and report the issue rather than adding a duplicate.
+          throw Error('No mutation confirmation');
         }
-        const prefix=await readPlaylist(access);
-        if(prefix.owner!==auth.account||!equal(prefix.uris,first))throw Error('No mutation confirmation');
-        await confirmUnchanged(access,prefix,auth.account);
-        const result=await spotify(access,playlistPath+'/items','POST',{uris:target.uris.slice(100)});
-        if(!result.snapshot_id)throw Error('No mutation confirmation');
-        target.writes++;
+        if(!equal(before.uris,target.pending.after))throw Error('Concurrent playlist change detected');
+        target.pending=null;
         await store.put('target',target);
-        await publishVerified(store,target,await readPlaylist(access));
-        return;
       }
-      // Later Sundays use incremental edits only when the exact ordered list changes.
-      const plan=planSync(before.uris,target.uris);
-      let snapshot=before.snapshot;
-      for(const op of plan.ops.slice(0,8)){
-        await confirmUnchanged(access,{snapshot},auth.account);
-        const body=op.method==='POST'?op.body:{...op.body,snapshot_id:snapshot};
-        const result=await spotify(access,playlistPath+'/items',op.method,body);
-        if(!result.snapshot_id)throw Error('No mutation confirmation');
-        snapshot=result.snapshot_id;
-        target.writes++;
+      let op,after;
+      if(new Set(before.uris).size!==before.uris.length){
+        // Only a genuinely duplicated playlist requires replacement.
+        const first=target.uris.slice(0,100);
+        op={method:'PUT',body:{uris:first}};
+        after=first;
+      }else{
+        const plan=planSync(before.uris,target.uris);
+        op=plan.ops[0];
+        if(!op){await publishVerified(store,target,before);return;}
+        after=before.uris.slice();
+        if(op.method==='POST')after.push(...op.body.uris);
+        else if(op.method==='DELETE')after=after.filter(uri=>!op.body.items.some(t=>t.uri===uri));
+        else if(op.method==='PUT'){
+          const part=after.splice(op.body.range_start,op.body.range_length);
+          const pos=op.body.insert_before>op.body.range_start?op.body.insert_before-part.length:op.body.insert_before;
+          after.splice(pos,0,...part);
+        }
       }
+      await confirmUnchanged(access,before,auth.account);
+      target.pending={before:before.uris,after,at:Date.now()};
       await store.put('target',target);
-      await store.put('status',{state:'syncing',stage:'writing',matched:101,remaining:Math.max(0,plan.ops.length-8),lastSyncedAt:oldStatus?.lastSyncedAt||null});
+      const body=op.method==='POST'||op.body.uris?op.body:{...op.body,snapshot_id:before.snapshot};
+      const result=await spotify(access,playlistPath+'/items',op.method,body);
+      if(!result.snapshot_id)throw Error('No mutation confirmation');
+      target.writes++;
+      await store.put('target',target);
+      await store.put('status',{state:'syncing',stage:'writing',matched:101,playlistCount:before.uris.length,remaining:null,lastSyncedAt:oldStatus?.lastSyncedAt||null});
       await store.setAlarm(Date.now()+2000);
     }catch(e){
       // Never guess missing track identities, and do not blindly repeat failed mutations.
       const target=await store.get('target');
       const reason=String(e.message||'');
-      const transient=/http_(429|5\d\d)|Playlist changed while reading|No mutation confirmation/.test(reason);
+      const transient=/http_(429|5\d\d)|Playlist changed while reading|No mutation confirmation|Concurrent playlist change detected/.test(reason);
       if(target&&transient&&(target.retries||0)<4){target.retries=(target.retries||0)+1;await store.put('target',target);await store.put('status',{...oldStatus,state:'syncing',stage:'retrying',reason:safeSyncError(e),matched:target.uris?.filter(Boolean).length??null});await store.setAlarm(Date.now()+60000*target.retries);return;}
       await store.delete('target');
       const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401'||reason==='playlist_write_http_401';
