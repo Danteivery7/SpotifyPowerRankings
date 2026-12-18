@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-resolve-v9';
+const SYNC_VERSION = 'top101-complete-v10';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -49,8 +49,9 @@ async function readPlaylist(access) {
     for(const row of p.items) {
       const t=row.item??row.track;
       if(row.is_local||t?.is_local||!/^spotify:track:[A-Za-z0-9]{22}$/.test(t?.uri||''))throw Error('Playlist contains a local or unavailable item');
-      uris.push(t.uri);
-      tracks.push(t);
+      const stableUri=/^spotify:track:[A-Za-z0-9]{22}$/.test(t.linked_from?.uri||'')?t.linked_from.uri:t.uri;
+      uris.push(stableUri);
+      tracks.push({...t,uri:stableUri});
     }
     offset+=p.items.length;
     if(!p.next)break;
@@ -86,7 +87,27 @@ const known = {
   '1489495':'0ifooM33X1iBxVYyOkSbXW',
   '25656584':'2Ghp894n1laIf2w98VeAOJ',
   '1489508':'7y2SOXPaH6ORTya7ROEzy0',
-  '1936969':'5PfQQ0qp6tIvu6KGBQs6Ew'
+  '1936969':'5PfQQ0qp6tIvu6KGBQs6Ew',
+  '33166':'1bAvtmTl0F9loyz9AwPwp7',
+  '183289':'3mTpegrOwRn0oJjv4TSbEE',
+  '183296':'1CivPhVrRCMZixFOQe3NKx',
+  '183297':'2a3QH6bZDNpeC2YUMH5A2K',
+  '183300':'2wAJTrFhCnQyNSD3oUgTZO',
+  '183689':'0trHOzAhNpGCsGBEu7dOJo',
+  '303661':'7MbRsDg7GPxNXoqyFqLv02',
+  '350972':'4ZPdLEztrlZqbJkgHNw54L',
+  '533173':'7sWRlDoTDX8geTR8zzr2vt',
+  '533286':'4fy6HNnu1XXq2j1Y56EP2H',
+  '552655':'71SDPonZOsIKNtqnaX8LXj',
+  '586391':'7LR85XLWw2yXqKBSI5brbG',
+  '666136':'7pNTNVFBlvO4QUSYsLVV9A',
+  '1364810':'25GyyK9CyZRiDCsPY51fIT',
+  '1365475':'22L7bfCiAkJo5xGSQgmiIO',
+  '1365579':'5jXNOgH5A7yI76BU9kaP6N',
+  '1937068':'4qikXelSRKvoCqFcHLB2H2',
+  '2752480':'1pHmmvnRsCqI56r8NZecvq',
+  '2752591':'7lL3MvFWFFSD25pBz72Agj',
+  '23536851':'0Thqjtu54vKMP06pwZkAWp'
 };
 function catalogScore(rank,t){
   if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(t?.uri||'')||t.is_playable===false)return null;
@@ -99,7 +120,7 @@ function catalogScore(rank,t){
   // A featured performer may be represented in the title on one service and in
   // the artist array on the other. Treat ordering of artist credits as irrelevant.
   const featured=clean(rank.name);
-  if(actual.some(a=>!expected.includes(a)&&!featured.includes(a)))return null;
+  const extraCredits=actual.some(a=>!expected.includes(a)&&!featured.includes(a));
   const distance=rank.durationMs>0&&t.duration_ms>0?Math.abs(rank.durationMs-t.duration_ms):null;
   if(distance!==null&&distance>5000)return null;
   if(rank.explicit!==undefined&&t.explicit!==undefined&&rank.explicit!==t.explicit)return null;
@@ -107,6 +128,7 @@ function catalogScore(rank,t){
   const albums=(rank.albumNames||[]).map(clean);
   const album=clean(t.album?.name);
   const albumMatch=albums.some(a=>a===album||a.includes(album)&&album.length>4||album.includes(a)&&a.length>4);
+  if(extraCredits&&!(albumMatch&&distance!==null&&distance<3000))return null;
   return 100+(albumMatch?15:0)+(distance!==null?Math.max(0,10-distance/500):0)+(rank.isrc&&norm(rank.isrc)===norm(t.external_ids?.isrc)?100:0);
 }
 function chooseMatch(rank,tracks,used){
@@ -139,6 +161,15 @@ async function resolveTrack(rank,before,access,used,prior){
   const additional=extractSpotifyIds(details).map(uriFor).filter(uri=>!used.has(uri));
   if(additional.length)return additional.find(uri=>before.uris.includes(uri))||additional[0];
   const enriched={...rank,isrc:rank.isrc||String(details.isrc??details.externalIds?.isrc??''),artistNames:rank.artistNames?.length?rank.artistNames:(details.artists||[]).map(a=>a.name).filter(Boolean)};
+  // The title track is track one on the verified Spotify album. Use its
+  // catalog listing if the current playlist and search metadata differ.
+  if(rank.id==='188127767'){
+    try{
+      const album=await spotify(access,'/albums/3bSNhnaQQXpC639OQ4pMyP/tracks?limit=10&offset=0');
+      const hit=chooseMatch(enriched,album.items||[],used);
+      if(hit)return hit;
+    }catch{/* Continue with Spotify catalog search below. */}
+  }
   const artist=enriched.artistNames?.[0]||rank.artist||(rank.id==='2752480'?'Kanye West':'');
   const base=titleBase(rank.name);
   const queries=[base+' '+artist,'track:'+base+' artist:'+artist,base+' '+(rank.albumNames?.[0]||'')];
