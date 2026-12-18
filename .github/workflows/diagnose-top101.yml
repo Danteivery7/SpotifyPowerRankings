@@ -43,7 +43,8 @@ jobs:
           const opts={userId:'31c4puiblaxm3wzzwg3hfc7t75yq',startMs:Date.parse('2020-11-01T00:00:00-04:00'),endMs:Date.now(),fetcher:(url,init)=>fetch(url,{...init,headers:{...init.headers,'User-Agent':'Mozilla/5.0'}})};
           try {
             const tracks=await loadTop101(opts);
-            const rank=tracks[6];
+            for(const rank of tracks) console.log('RANK '+JSON.stringify({rank:rank.rank,name:rank.name,artist:rank.artist,id:rank.id,spotifyIds:rank.spotifyIds,albumNames:rank.albumNames,durationMs:rank.durationMs}));
+            const rank=tracks[2];
             console.log(JSON.stringify({rank:rank.rank,name:rank.name,artist:rank.artist,id:rank.id,spotifyIds:rank.spotifyIds,isrc:rank.isrc,albumNames:rank.albumNames,durationMs:rank.durationMs}));
             const r=await opts.fetcher('https://api.stats.fm/api/v1/tracks/'+rank.id,{headers:{Accept:'application/json'}});
             console.log('Track detail HTTP',r.status);
