@@ -16,3 +16,10 @@ The existing playlist (2z2sua7oEGEhO1hWqY3NU7) is managed in place. The Power Sc
 - The December 18 owner review is provisional until the owner confirms the final sweep after the rockstar correction. The migration preserves the existing 100 other track IDs; the owner may explicitly correct additional versions later.
 
 The durable registry is stored server-side and must not be reset during deployments. This file is the maintenance policy, not a claim that any pending live operation has already succeeded.
+
+## Uncensored recording requirement
+
+- Prefer the uncensored, explicit recording of each song whenever it exists. Never use a clean, edited, radio-edit or censored substitute for an originally explicit recording. Genuinely non-explicit original songs remain eligible.
+- Audit current non-explicit recordings against Spotify's alternate track and album editions; preserve the same title, artist credits, recording duration and original album wherever possible. Specifically, T.I.'s Top Back must be the explicit original on King, not a remix or clean edit.
+- Keep verified explicit track IDs in the durable registry. Recheck older unaudited pins and new songs before any playlist write. Reject known explicit-to-clean downgrades; do not silently substitute if the explicit recording is unavailable. Spotify metadata is evidence, not proof of the audio itself.
+- Complete the full 101-track audit before editing; preserve the existing ranking, correct versions, and prior weekly movement. Read back and verify the final playlist and report all explicit-version replacements.
