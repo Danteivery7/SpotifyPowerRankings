@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-final-v12';
+const SYNC_VERSION = 'top101-pinned-v13';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -220,10 +220,36 @@ async function albumTracks(access,id,name,cache){
   return found;
 }
 const FULL_TAKE_MY_BREATH='spotify:track:2vgUijXOTRMnWXDtvgMp2b';
+const ORIGINAL_ROCKSTAR='spotify:track:0e7ipj03S05BNilyu5bRzt';
+function isRockstar(rank){return String(rank.id)==='533286'||clean(rank.artist).includes('post malone')&&/^rockstar(?:\s+remix)?$/.test(titleBase(rank.name));}
+function isOriginalRockstar(t){return playable(t)&&titleBase(t.name)==='rockstar'&&albumKey(t.album?.name)==='beerbongs bentleys'&&(t.artists||[]).some(a=>clean(a.name)==='21 savage')&&(t.artists||[]).some(a=>clean(a.name)==='post malone')&&t.duration_ms>=215000&&t.duration_ms<=222000;}
+function versionKey(rank){return 'trackVersion:'+String(rank.id);}
+function versionRecord(rank,t,uri){return {uri,title:t.name,album:t.album?.name||null,albumId:t.album?.id||null,durationMs:t.duration_ms||null,artists:(t.artists||[]).map(a=>a.name),explicit:t.explicit??null,sourceId:String(rank.id)};}
+function versionMatches(t,pin){
+  return playable(t)&&t.uri===pin.uri&&(!pin.albumId||t.album?.id===pin.albumId)&&(!pin.title||t.name===pin.title)&&(!pin.durationMs||Math.abs(t.duration_ms-pin.durationMs)<1500);
+}
+async function loadVersionPins(store,ranked){
+  const keys=ranked.map(versionKey), found=await store.get(keys);
+  return Object.fromEntries(ranked.flatMap(x=>found.has(versionKey(x))?[[x.id,found.get(versionKey(x))]]:[]));
+}
+function matchesBaseline(rank,t,uri){
+  if(!playable(t))return false;
+  if(isTakeMyBreath(rank))return isFullTakeMyBreath(t);
+  if(isRockstar(rank))return /^rockstar(?:\s+remix)?$/.test(titleBase(t.name))&&(t.artists||[]).some(a=>clean(a.name)==='post malone');
+  return rank.spotifyUri===uri||songIdentity(rank,t,preferredAlbum(rank))||(rank.spotifyIds||[]).some(id=>uriFor(id)===uri);
+}
 function isTakeMyBreath(rank){return titleBase(rank.name)==='take my breath'&&clean(rank.artist).includes('the weeknd');}
 function isFullTakeMyBreath(t){return t?.name?.trim()==='Take My Breath'&&t?.duration_ms>=330000&&t.duration_ms<=350000&&albumKey(t.album?.name)==='dawn fm'&&playable(t);}
 async function resolveAlbumTrack(rank,before,access,used,prior,cache){
   const preference=preferredAlbum(rank);
+  if(isRockstar(rank)){
+    if(used.has(ORIGINAL_ROCKSTAR))return null;
+    const current=before.tracks.find(t=>t.uri===ORIGINAL_ROCKSTAR&&isOriginalRockstar(t));
+    if(current)return ORIGINAL_ROCKSTAR;
+    // Exact explicit album recording confirmed against Spotify's catalog.
+    const meta=await spotify(access,'/tracks/'+ORIGINAL_ROCKSTAR.slice(14));
+    return isOriginalRockstar(meta)?ORIGINAL_ROCKSTAR:null;
+  }
   // Permanent exact-recording override. No single, radio edit or short version.
   if(isTakeMyBreath(rank)){
     if(used.has(FULL_TAKE_MY_BREATH))return null;
@@ -236,6 +262,15 @@ async function resolveAlbumTrack(rank,before,access,used,prior,cache){
     }catch(e){if(/http_429|http_401|http_5\d\d/.test(e.message))throw e;}
     // Independently verified Spotify catalog ID for track four of Dawn FM.
     return FULL_TAKE_MY_BREATH;
+  }
+  // Persisted pins outlive chart membership and outrank search/provider choices.
+  // If a pinned recording becomes unavailable, stop instead of swapping editions.
+  const pin=prior?.[rank.id];
+  if(pin&&typeof pin==='object'){
+    if(used.has(pin.uri))return null;
+    if(before.tracks.some(t=>versionMatches(t,pin)))return pin.uri;
+    const t=await spotify(access,'/tracks/'+pin.uri.slice(14));
+    return versionMatches(t,pin)?pin.uri:null;
   }
   // If the album version is already there, keep it; avoid needless weekly churn.
   const same=before.tracks.filter(t=>songIdentity(rank,t,preference)&&!used.has(t.uri));
@@ -345,12 +380,18 @@ async function publishVerified(store,target,actual){
   if(!equal(actual.uris,target.uris)||actual.uris.length!==101||new Set(actual.uris).size!==101)throw Error('No mutation confirmation');
   const takeIndex=target.ranked.findIndex(isTakeMyBreath);
   if(takeIndex>=0&&!isFullTakeMyBreath(actual.tracks[takeIndex]))throw Error('take_my_breath_version_unconfirmed');
+  const rockIndex=target.ranked.findIndex(isRockstar);
+  if(rockIndex>=0&&(!isOriginalRockstar(actual.tracks[rockIndex])||actual.uris[rockIndex]!==ORIGINAL_ROCKSTAR))throw Error('rockstar_version_unconfirmed');
+  const pins=Object.fromEntries(target.ranked.map((rank,i)=>[versionKey(rank),versionRecord(rank,actual.tracks[i],actual.uris[i])]));
+  // Never delete these records when a song drops out of the chart.
+  await store.put(pins);
+  await store.put('versionRegistryInitialized',true);
   const previousRanks=new Map((target.previousRanks||[]).map(x=>[x.id,x.rank]));
-  const items=target.ranked.map((x,i)=>({...x,spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyTitle:actual.tracks[i]?.name||null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
+  const items=target.ranked.map((x,i)=>({...x,...(isRockstar(x)?{name:'rockstar (feat. 21 Savage)',artist:'Post Malone, 21 Savage',image:actual.tracks[i]?.album?.images?.[0]?.url||x.image}:{}),spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyTitle:actual.tracks[i]?.name||null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
   await store.put('published',{week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
   await store.put('rebuildComplete',true);
   await store.delete('target');
-  await store.put('status',{state:'verified',matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to)});
+  await store.put('status',{state:'verified',matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,pinnedVersions:101,rockstar:rockIndex>=0?{rank:rockIndex+1,title:actual.tracks[rockIndex]?.name,album:actual.tracks[rockIndex]?.album?.name,durationMs:actual.tracks[rockIndex]?.duration_ms,uri:actual.uris[rockIndex]}:null,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to)});
 }
 function safeSyncError(error) {
   const message=String(error?.message||'');
@@ -361,7 +402,7 @@ function safeSyncError(error) {
   if(/local or unavailable/i.test(message))return 'unavailable_playlist_item';
   if(/expired/i.test(message))return 'sync_expired';
   if(/ownership/i.test(message))return 'owner_mismatch';
-  if(message==='take_my_breath_version_unconfirmed')return message;
+  if(['take_my_breath_version_unconfirmed','rockstar_version_unconfirmed','baseline_not_aligned'].includes(message))return message;
   if(/confirmation/i.test(message))return 'write_unconfirmed';
   return 'sync_backend_error';
 }
@@ -390,7 +431,7 @@ export class Top101Sync {
       if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
         this.kick();
       }
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,version:SYNC_VERSION});
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -451,19 +492,35 @@ export class Top101Sync {
       let target=await store.get('target');
       if(!target){
         await store.put('status',{state:'syncing',stage:'ranking',weekly:!!oldStatus.weekly,lastSyncedAt:oldStatus?.lastSyncedAt||null});
-        const cutoff=oldStatus.weekly?sundayCutoff():Date.now();
-        const ranked=await loadTop101({userId:STATS_USER,startMs:START,endMs:cutoff});
+        const saved=await store.get('published');
+        const initialized=await store.get('versionRegistryInitialized');
+        const correction=!initialized&&!oldStatus.weekly;
+        const cutoff=correction&&saved?.items?.length===101?saved.asOf:oldStatus.weekly?sundayCutoff():Date.now();
+        const ranked=correction&&saved?.items?.length===101?saved.items:await loadTop101({userId:STATS_USER,startMs:START,endMs:cutoff});
         if(ranked.length!==101||ranked.some((x,i)=>x.rank!==i+1))throw Error('stats.fm incomplete Top 101');
-        const comparisonCutoff=oldStatus.weekly?shiftEasternDays(cutoff,-7):sundayCutoff(cutoff);
+        const comparisonCutoff=correction&&saved?.comparisonAsOf?saved.comparisonAsOf:oldStatus.weekly?shiftEasternDays(cutoff,-7):sundayCutoff(cutoff);
         let previousRanks=null;
         try{
           const last=await store.get('published');
           const prior=last?.asOf===comparisonCutoff?last.items:await loadTop101({userId:STATS_USER,startMs:START,endMs:comparisonCutoff});
           if(prior.length===101)previousRanks=prior.map(x=>({id:x.id,rank:x.rank}));
         }catch{/* Missing comparison does not block the playlist or create invented arrows. */}
-        const published=await store.get('published');
-        const prior=Object.fromEntries((published?.items||[]).map(x=>[x.id,x.spotifyUri]));
+        const prior=await loadVersionPins(store,ranked);
         target={ranked,uris:[],unmatched:[],prior,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:before.uris.length!==101};
+        // The owner has reviewed this existing playlist, except for rockstar.
+        // For this migration, keep every other URI exactly as-is. Never infer
+        // approval by position unless the song identities align with the chart.
+        if(correction){
+          if(before.uris.length!==101||new Set(before.uris).size!==101||ranked.some((x,i)=>!matchesBaseline(x,before.tracks[i],before.uris[i])))throw Error('baseline_not_aligned');
+          const rock=ranked.findIndex(isRockstar);
+          target.uris=before.uris.slice();
+          if(rock>=0){
+            const chosen=await resolveAlbumTrack(ranked[rock],before,access,new Set(before.uris.filter((_,i)=>i!==rock)),{},new Map());
+            if(!chosen)throw Error('rockstar_version_unconfirmed');
+            target.uris[rock]=chosen;
+          }
+          await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
+        }
         await store.put('target',target);
       }
       if(target.ranked&&target.uris.length<101){
