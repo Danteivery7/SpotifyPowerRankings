@@ -32,8 +32,8 @@ jobs:
           url = 'https://spotifypowerrankings.danteivery88.workers.dev/spotify/status'
           src = open('worker/top101-worker.mjs').read()
           expected = re.search(r"const SYNC_VERSION = '([^']+)'", src).group(1)
-          fields = ('version', 'connected', 'status', 'stage', 'matched', 'remaining', 'reason', 'lastSyncedAt')
-          for attempt in range(12):
+          fields = ('version', 'connected', 'status', 'stage', 'matched', 'remaining', 'reason', 'unmatched', 'playlistCount', 'writes', 'lastSyncedAt')
+          for attempt in range(35):
               try:
                   request = urllib.request.Request(url, headers={'User-Agent':'Mozilla/5.0','Accept':'application/json','Cache-Control':'no-cache'})
                   with urllib.request.urlopen(request, timeout=12) as response:
