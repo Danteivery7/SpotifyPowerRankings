@@ -16,16 +16,16 @@ async function load() {
   try {
     const response=await fetch('/spotify/rankings',{cache:'no-store'});
     const published=response.ok?await response.json():null;
-    const hasSnapshot=Array.isArray(published?.items)&&published.items.length===101;
+    const hasSnapshot=published?.mode==='streams'&&Array.isArray(published?.items)&&published.items.length===101;
     const window=getWindow('allTime');
     const items=hasSnapshot?published.items:await loadTop101({userId:STATS_USER,startMs:window.startMs,endMs:window.endMs});
     displayedAsOf=hasSnapshot?published.asOf:null;
     $('rankings').innerHTML = items.map((item,index) => {
       const accent = accents[index % accents.length];
       const art = /^https:\/\//.test(item.image) ? '<img class="top25-art" src="'+esc(item.image)+'" alt="" loading="lazy">' : '<div class="top25-art art-fallback">♪</div>';
-      return '<article class="top25-row'+(index < 5 ? ' featured' : '')+'" style="--accent:'+accent+'"><div class="top25-rank">'+item.rank+movementMark(item.movement)+'</div>'+art+'<div class="top25-name"><strong>'+esc(item.name)+'</strong><small>'+esc(item.artist)+'</small></div><div class="top25-stat"><small>PLAYS</small><strong>'+numberFormat(item.plays)+'</strong></div><div class="top25-stat"><small>LISTENING</small><strong>'+durationFormat(item.playedMs)+'</strong></div><div class="top25-power"><strong>'+item.powerScore.toFixed(2)+'</strong><small>POWER</small></div></article>';
+      return '<article class="top25-row'+(index < 5 ? ' featured' : '')+'" style="--accent:'+accent+'"><div class="top25-rank">'+item.rank+movementMark(item.movement)+'</div>'+art+'<div class="top25-name"><strong>'+esc(item.name)+'</strong><small>'+esc(item.artist)+'</small></div><div class="top25-stat"><small>STREAMS</small><strong>'+numberFormat(item.plays)+'</strong></div><div class="top25-stat"><small>LISTENING</small><strong>'+durationFormat(item.playedMs)+'</strong></div><div class="top25-power"><strong>'+numberFormat(item.plays)+'</strong><small>STREAM COUNT</small></div></article>';
     }).join('');
-    $('range').textContent = hasSnapshot?'NOV 1, 2020 — '+new Date(published.asOf).toLocaleDateString('en-US',{timeZone:'America/New_York'}).toUpperCase()+' · VERIFIED SPOTIFY SNAPSHOT · WEEKLY MOVEMENT':'LIVE PREVIEW · '+window.label+' · PLAYLIST NOT YET VERIFIED';
+    $('range').textContent = hasSnapshot?'NOV 1, 2020 — '+new Date(published.asOf).toLocaleDateString('en-US',{timeZone:'America/New_York'}).toUpperCase()+' · SORTED BY STREAMS · VERIFIED SPOTIFY SNAPSHOT · WEEKLY MOVEMENT':'STREAM COUNT PREVIEW · '+window.label+' · PLAYLIST NOT YET VERIFIED';
   } catch (error) {
     $('range').textContent = 'RANKINGS UNAVAILABLE';
     $('rankings').textContent = 'Could not load the verified Top 101 rankings. '+error.message;
@@ -94,8 +94,9 @@ async function connectionStatus(){
       };
       message='Sync stopped: '+(detail[data.reason]||(/^unmatched_rank_/.test(data.reason)?'Could not verify the Spotify track at rank #'+data.reason.split('_').at(-1)+'.':data.reason))+' ['+data.reason+']';
     }
-    if(data.status==='verified'&&data.lastSyncedAt&&data.lastSyncedAt!==lastDisplayedSync){lastDisplayedSync=data.lastSyncedAt;load();}
-    if(data.status==='verified'&&data.writes===0)message+=' No changes needed.';
+    if(data.status==='verified'&&data.mode==='streams'&&data.lastSyncedAt&&data.lastSyncedAt!==lastDisplayedSync){lastDisplayedSync=data.lastSyncedAt;load();}
+    if(data.status==='verified'&&data.mode!=='streams')message='Stream-count migration pending.';
+    if(data.status==='verified'&&data.mode==='streams'&&data.writes===0)message+=' No changes needed.';
     if(data.lastSyncedAt)message+=' Last verified: '+new Date(data.lastSyncedAt).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET.';
     status.textContent=message;
     $('updated').textContent=data.connected?'SPOTIFY CONNECTED · SUNDAY SYNC':'PLAYLIST EDIT ACCESS NOT CONNECTED';
