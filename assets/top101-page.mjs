@@ -26,6 +26,7 @@ async function load() {
       return '<article class="top25-row'+(index < 5 ? ' featured' : '')+'" style="--accent:'+accent+'"><div class="top25-rank">'+item.rank+movementMark(item.movement)+'</div>'+art+'<div class="top25-name"><strong>'+esc(item.name)+'</strong><small>'+esc(item.artist)+'</small></div><div class="top25-stat"><small>STREAMS</small><strong>'+numberFormat(item.plays)+'</strong></div><div class="top25-stat"><small>LISTENING</small><strong>'+durationFormat(item.playedMs)+'</strong></div><div class="top25-power"><strong>'+numberFormat(item.plays)+'</strong><small>STREAM COUNT</small></div></article>';
     }).join('');
     $('range').textContent = hasSnapshot?'NOV 1, 2020 — '+new Date(published.asOf).toLocaleDateString('en-US',{timeZone:'America/New_York'}).toUpperCase()+' · SORTED BY STREAMS · VERIFIED SPOTIFY SNAPSHOT · WEEKLY MOVEMENT':'STREAM COUNT PREVIEW · '+window.label+' · PLAYLIST NOT YET VERIFIED';
+    if(hasSnapshot&&published.excluded?.length){$('range').textContent+=' · '+published.excluded.map(x=>x.name+' (#'+x.sourceRank+') unavailable on Spotify; next eligible stream-ranked track included').join(' · ');}
   } catch (error) {
     $('range').textContent = 'RANKINGS UNAVAILABLE';
     $('rankings').textContent = 'Could not load the verified Top 101 rankings. '+error.message;
