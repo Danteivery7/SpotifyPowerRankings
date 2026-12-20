@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-streams-v23';
+const SYNC_VERSION = 'top101-streams-v24';
 const RANKING_MODE = 'streams';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -632,13 +632,14 @@ export class Top101Sync {
               last={state:'queued',weekly:!!last?.weekly,lastSyncedAt:last?.lastSyncedAt||null};
               await store.put('status',last);
             }
-            await store.setAlarm(Date.now()+1000);
+            // Do not override a rate-limit backoff on deployment.
+            if(!await store.getAlarm())await store.setAlarm(Date.now()+1000);
           }
         }finally{this.busy=false;}
       }
       // Do not rely solely on an alarm to start or resume a queued job.
       // Status polling can drive only the already authorized, pending fixed-playlist job.
-      if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
+      if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'&&!await store.getAlarm()){
         this.kick();
       }
       return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],kingTracks:last?.kingTracks||[],mode:last?.mode||null,excluded:last?.excluded||[],catalogDiagnostics:last?.catalogDiagnostics||null,version:SYNC_VERSION});
@@ -800,6 +801,7 @@ export class Top101Sync {
             target.uris.push(null);
           }else{used.add(uri);target.uris.push(uri);}
         }
+        target.retries=0;
         await store.put('target',target);
         await store.put('status',{state:'syncing',stage:'matching',weekly:!!oldStatus.weekly,matched:target.uris.filter(Boolean).length,unmatched:target.unmatched,explicitChanges:target.explicitChanges,lastSyncedAt:oldStatus?.lastSyncedAt||null});
         if(target.uris.length<101){await store.setAlarm(Date.now()+2000);return;}
@@ -853,12 +855,21 @@ export class Top101Sync {
       target.pending={before:before.uris,after,at:Date.now()};
       await store.put('target',target);
       const body=op.method==='POST'||op.body.uris?op.body:{...op.body,snapshot_id:before.snapshot};
-      const result=await spotify(access,playlistPath+'/items',op.method,body);
+      let result;
+      try{result=await spotify(access,playlistPath+'/items',op.method,body);}
+      catch(e){
+        // An explicit HTTP 429 rejection has not executed the mutation.
+        // Clear only this rejected request; retain uncertain 5xx writes.
+        if(String(e.message)==='playlist_write_http_429'){
+          target.pending=null;await store.put('target',target);
+        }
+        throw e;
+      }
       if(!result.snapshot_id)throw Error('No mutation confirmation');
-      target.writes++;
+      target.writes++;target.retries=0;
       await store.put('target',target);
       await store.put('status',{state:'syncing',stage:'writing',matched:101,playlistCount:before.uris.length,remaining:null,lastSyncedAt:oldStatus?.lastSyncedAt||null});
-      await store.setAlarm(Date.now()+2000);
+      await store.setAlarm(Date.now()+5000);
     }catch(e){
       // Never guess missing track identities, and do not blindly repeat failed mutations.
       const target=await store.get('target');
