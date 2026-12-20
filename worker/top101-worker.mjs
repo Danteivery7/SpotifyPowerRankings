@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-streams-v19';
+const SYNC_VERSION = 'top101-streams-v20';
 const RANKING_MODE = 'streams';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -244,20 +244,19 @@ function isTakeMyBreath(rank){return titleBase(rank.name)==='take my breath'&&cl
 function isFullTakeMyBreath(t){return t?.name?.trim()==='Take My Breath'&&t?.duration_ms>=330000&&t.duration_ms<=350000&&albumKey(t.album?.name)==='dawn fm'&&playable(t);}
 async function resolveAlbumTrack(rank,before,access,used,prior,cache){
   const preference=preferredAlbum(rank);
-  // A short generic title needs exact album/length validation rather than a
-  // broad search. The source record must match Championships, track one.
+  // stats.fm record 793130 is the 2:18 explicit Flamers 2 opener,
+  // not the identically named Championships recording. Use its provider ID
+  // and accept the same release only after live metadata validation.
   if(String(rank.id)==='793130'&&!prior?.[rank.id]){
-    const source=await fetch('https://api.stats.fm/api/v1/tracks/793130',{headers:{Accept:'application/json'}});
-    if(!source.ok)throw Error('stats.fm Intro detail unavailable');
-    const payload=await source.json(), detail=payload.item??payload.track??payload;
-    const sourceAlbums=[...(rank.albumNames||[]),...(detail.albums||[]).map(a=>a.name)];
-    const length=Number(detail.durationMs||rank.durationMs);
-    if(sourceAlbums.some(a=>albumKey(a)==='championships')&&Math.abs(length-213000)<5000){
-      const list=await albumTracks(access,'6UYZEYjpN1DYRW0kqFy9ZE','Championships',cache);
-      const hit=list.find(t=>t.track_number===1&&titleBase(t.name)==='intro'&&t.explicit===true&&playable(t)&&!used.has(t.uri)&&(t.artists||[]).some(a=>clean(a.name)==='meek mill')&&Math.abs(t.duration_ms-length)<5000);
-      if(hit)return hit.uri;
-    }
-    // Other Intro recordings must be matched to their actual source album.
+    const exact=uriFor('4YF1emA5i2eimJJ4DLa27A');
+    const valid=t=>playable(t)&&t.explicit===true&&titleBase(t.name)==='intro'&&albumKey(t.album?.name)==='flamers 2'&&(t.artists||[]).some(a=>clean(a.name)==='meek mill')&&Math.abs(t.duration_ms-138370)<3000&&!used.has(t.uri);
+    const current=before.tracks.find(t=>t.uri===exact&&valid(t));
+    if(current)return exact;
+    try{const meta=await spotify(access,'/tracks/'+exact.slice(14));if(valid(meta))return meta.uri;}catch(e){if(!/http_(400|403|404)/.test(e.message))throw e;}
+    const list=await albumTracks(access,'5xeG9ijS4cGYGmKXCycDYr','Flamers 2',cache);
+    const hit=list.find(t=>t.track_number===1&&valid(t));
+    if(hit)return hit.uri;
+    return null;
   }
   if(isRockstar(rank)){
     if(used.has(ORIGINAL_ROCKSTAR))return null;
