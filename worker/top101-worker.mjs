@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-explicit-v14';
+const SYNC_VERSION = 'top101-explicit-priority-v15';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -32,6 +32,7 @@ async function token(body) {
 }
 async function spotify(access,path,method='GET',body) {
   const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+access,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  if(r.status===429){const error=Error((method==='GET'?'playlist':'playlist_write')+'_http_429');error.retryAfter=Number(r.headers?.get('Retry-After'))||120;throw error;}
   if(!r.ok)throw Error((path==='/me'?'profile':path.startsWith('/search?')?'search':method==='GET'?'playlist':'playlist_write')+'_http_'+r.status);
   return r.json();
 }
@@ -224,7 +225,7 @@ const ORIGINAL_ROCKSTAR='spotify:track:0e7ipj03S05BNilyu5bRzt';
 function isRockstar(rank){return String(rank.id)==='533286'||clean(rank.artist).includes('post malone')&&/^rockstar(?:\s+remix)?$/.test(titleBase(rank.name));}
 function isOriginalRockstar(t){return playable(t)&&t.explicit===true&&titleBase(t.name)==='rockstar'&&albumKey(t.album?.name)==='beerbongs bentleys'&&(t.artists||[]).some(a=>clean(a.name)==='21 savage')&&(t.artists||[]).some(a=>clean(a.name)==='post malone')&&t.duration_ms>=215000&&t.duration_ms<=222000;}
 function versionKey(rank){return 'trackVersion:'+String(rank.id);}
-function versionRecord(rank,t,uri){return {uri,title:t.name,album:t.album?.name||null,albumId:t.album?.id||null,durationMs:t.duration_ms||null,artists:(t.artists||[]).map(a=>a.name),explicit:t.explicit??null,uncensoredPolicy:1,sourceId:String(rank.id)};}
+function versionRecord(rank,t,uri){return {uri,title:t.name,album:t.album?.name||null,albumId:t.album?.id||null,durationMs:t.duration_ms||null,artists:(t.artists||[]).map(a=>a.name),explicit:t.explicit??null,uncensoredPolicy:0,sourceId:String(rank.id)};}
 function versionMatches(t,pin){
   return playable(t)&&t.uri===pin.uri&&(!pin.albumId||t.album?.id===pin.albumId)&&(!pin.title||t.name===pin.title)&&(!pin.durationMs||Math.abs(t.duration_ms-pin.durationMs)<1500)&&(pin.explicit!==true||t.explicit===true);
 }
@@ -342,15 +343,35 @@ function selectExplicit(current,tracks,used){
   const score=t=>(explicitAlbumKey(t.album?.name)===preferred?100:0)+(t.album?.album_type==='album'?20:0)-(Math.abs((t.duration_ms||0)-(current.duration_ms||0))/1000);
   return eligible.sort((a,b)=>score(b)-score(a)||String(a.uri).localeCompare(String(b.uri)))[0]||null;
 }
+function isKingPriority(rank){return ['top back','what you know'].includes(explicitTitle(rank.name))&&clean(rank.artist).includes('t i');}
+async function findExplicitKing(rank,access,used,cache){
+  const title=explicitTitle(rank.name);
+  const expectedTrack=title==='top back'?9:3;
+  for(const id of albums.king){
+    try{
+      const list=await albumTracks(access,id,'King',cache);
+      const hit=list.find(t=>t.track_number===expectedTrack&&explicitTitle(t.name)===title&&t.explicit===true&&playable(t)&&!used.has(t.uri)&&(t.artists||[]).some(a=>clean(a.name)==='t i')&&(title==='top back'?Math.abs(t.duration_ms-282000)<5000:Math.abs(t.duration_ms-274000)<5000));
+      if(hit){
+        const meta=await spotify(access,'/tracks/'+hit.uri.slice(14));
+        if(meta.explicit===true&&playable(meta)&&explicitAlbumKey(meta.album?.name)==='king'&&explicitTitle(meta.name)===title)return hit.uri;
+      }
+    }catch(e){if(!/http_(400|403|404)/.test(e.message))throw e;}
+  }
+  // Search results can include additional original album editions.
+  const response=await spotify(access,'/search?'+new URLSearchParams({q:'track:'+title+' artist:T.I. album:King',type:'track',limit:'10'}));
+  const hit=(response.tracks?.items||[]).find(t=>t.explicit===true&&playable(t)&&explicitAlbumKey(t.album?.name)==='king'&&explicitTitle(t.name)===title&&!used.has(t.uri)&&(t.artists||[]).some(a=>clean(a.name)==='t i')&&(title==='top back'?Math.abs(t.duration_ms-282000)<5000:Math.abs(t.duration_ms-274000)<5000));
+  return hit?.uri||null;
+}
 async function auditExplicit(rank,uri,before,access,used,pin,cache){
   let current=before.tracks.find(t=>t.uri===uri);
   if(!current)current=await spotify(access,'/tracks/'+uri.slice(14));
   if(!playable(current))return {uri:null,reason:'unavailable'};
   if(current.explicit===true&&!cleanLabel(current))return {uri,explicit:true,checked:true};
+  if(isKingPriority(rank)){const correct=await findExplicitKing(rank,access,used,cache);return correct?{uri:correct,explicit:true,checked:true}:{uri:null,reason:'explicit_king_recording_not_found'};}
   const topBack=explicitTitle(rank.name)==='top back'&&clean(rank.artist).includes('t i');
   // A previously audited non-explicit original may be reused. Known clean
   // edits and explicitly reported problems must always be rechecked.
-  if(pin?.uncensoredPolicy===1&&pin.uri===uri&&pin.explicit===false&&!topBack&&!cleanLabel(current)&&rank.explicit!==true)return {uri,explicit:false,checked:true};
+  if(pin?.uncensoredPolicy===2&&pin.uri===uri&&pin.explicit===false&&!topBack&&!cleanLabel(current)&&rank.explicit!==true)return {uri,explicit:false,checked:true};
   const title=explicitTitle(current.name),artist=current.artists?.[0]?.name||rank.artist,album=current.album?.name||preferredAlbum(rank)?.name;
   const candidates=[];
   const search=async(q,type='track')=>spotify(access,'/search?'+new URLSearchParams({q,type,limit:'10'}));
@@ -448,17 +469,23 @@ async function publishVerified(store,target,actual){
   const rockIndex=target.ranked.findIndex(isRockstar);
   if(rockIndex>=0&&(!isOriginalRockstar(actual.tracks[rockIndex])||actual.uris[rockIndex]!==ORIGINAL_ROCKSTAR))throw Error('rockstar_version_unconfirmed');
   if(target.explicitChecks?.some(x=>x.explicit===true&&actual.tracks[x.rank-1]?.explicit!==true))throw Error('explicit_version_unconfirmed');
-  const pins=Object.fromEntries(target.ranked.map((rank,i)=>[versionKey(rank),versionRecord(rank,actual.tracks[i],actual.uris[i])]));
+  const checks=new Map((target.explicitChecks||[]).map(x=>[x.rank,x]));
+  const pins=Object.fromEntries(target.ranked.map((rank,i)=>{const record=versionRecord(rank,actual.tracks[i],actual.uris[i]);const prior=target.prior?.[rank.id];const checked=checks.get(i+1);record.uncensoredPolicy=checked&&!checked.reason?2:prior?.uri===record.uri?prior.uncensoredPolicy||0:0;return [versionKey(rank),record];}));
   // Never delete these records when a song drops out of the chart.
   await store.put(pins);
   await store.put('versionRegistryInitialized',true);
-  if(target.explicitChecks?.length===101)await store.put('explicitAuditComplete',true);
+  if(target.priority)await store.put('explicitKingPriorityComplete',true);
+  if(target.explicitChecks?.length===101)await store.put('explicitAuditV15Complete',true);
   const previousRanks=new Map((target.previousRanks||[]).map(x=>[x.id,x.rank]));
   const items=target.ranked.map((x,i)=>({...x,...(isRockstar(x)?{name:'rockstar (feat. 21 Savage)',artist:'Post Malone, 21 Savage',image:actual.tracks[i]?.album?.images?.[0]?.url||x.image}:{}),spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyTitle:actual.tracks[i]?.name||null,spotifyExplicit:actual.tracks[i]?.explicit??null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
   await store.put('published',{week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
   await store.put('rebuildComplete',true);
   await store.delete('target');
-  await store.put('status',{state:'verified',matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,pinnedVersions:101,explicitAudit:{checked:target.explicitChecks?.length||0,explicitCount:actual.tracks.filter(t=>t.explicit===true).length,nonExplicitCount:actual.tracks.filter(t=>t.explicit!==true).length,changes:target.explicitChanges||[]},rockstar:rockIndex>=0?{rank:rockIndex+1,title:actual.tracks[rockIndex]?.name,album:actual.tracks[rockIndex]?.album?.name,durationMs:actual.tracks[rockIndex]?.duration_ms,uri:actual.uris[rockIndex]}:null,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to)});
+  await store.put('status',{state:'verified',matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,pinnedVersions:101,explicitAudit:{checked:target.explicitChecks?.length||0,unresolved:target.unmatched||[],explicitCount:actual.tracks.filter(t=>t.explicit===true).length,nonExplicitCount:actual.tracks.filter(t=>t.explicit!==true).length,changes:target.explicitChanges||[]},rockstar:rockIndex>=0?{rank:rockIndex+1,title:actual.tracks[rockIndex]?.name,album:actual.tracks[rockIndex]?.album?.name,durationMs:actual.tracks[rockIndex]?.duration_ms,uri:actual.uris[rockIndex]}:null,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to),kingTracks:target.ranked.flatMap((rank,i)=>isKingPriority(rank)?[{rank:i+1,title:actual.tracks[i]?.name,album:actual.tracks[i]?.album?.name,explicit:actual.tracks[i]?.explicit,uri:actual.uris[i]}]:[])});
+  if(target.priority){
+    await store.put('status',{...(await store.get('status')),state:'queued',stage:'explicit_audit'});
+    await store.setAlarm(Date.now()+5000);
+  }
 }
 function safeSyncError(error) {
   const message=String(error?.message||'');
@@ -469,7 +496,7 @@ function safeSyncError(error) {
   if(/local or unavailable/i.test(message))return 'unavailable_playlist_item';
   if(/expired/i.test(message))return 'sync_expired';
   if(/ownership/i.test(message))return 'owner_mismatch';
-  if(['take_my_breath_version_unconfirmed','rockstar_version_unconfirmed','baseline_not_aligned','explicit_version_unconfirmed'].includes(message))return message;
+  if(['take_my_breath_version_unconfirmed','rockstar_version_unconfirmed','baseline_not_aligned','explicit_version_unconfirmed','explicit_king_recording_not_found'].includes(message))return message;
   if(/confirmation/i.test(message))return 'write_unconfirmed';
   return 'sync_backend_error';
 }
@@ -498,7 +525,7 @@ export class Top101Sync {
       if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
         this.kick();
       }
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],version:SYNC_VERSION});
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],kingTracks:last?.kingTracks||[],version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -562,7 +589,8 @@ export class Top101Sync {
         const saved=await store.get('published');
         const initialized=await store.get('versionRegistryInitialized');
         const correction=!initialized&&!oldStatus.weekly;
-        const explicitAudit=!await store.get('explicitAuditComplete')&&!oldStatus.weekly&&saved?.items?.length===101;
+        const explicitAudit=!await store.get('explicitAuditV15Complete')&&!oldStatus.weekly&&saved?.items?.length===101;
+        const priority=explicitAudit&&!await store.get('explicitKingPriorityComplete');
         const maintenance=correction||explicitAudit;
         const cutoff=maintenance&&saved?.items?.length===101?saved.asOf:oldStatus.weekly?sundayCutoff():Date.now();
         const ranked=maintenance&&saved?.items?.length===101?saved.items:await loadTop101({userId:STATS_USER,startMs:START,endMs:cutoff});
@@ -575,13 +603,27 @@ export class Top101Sync {
           if(prior.length===101)previousRanks=prior.map(x=>({id:x.id,rank:x.rank}));
         }catch{/* Missing comparison does not block the playlist or create invented arrows. */}
         const prior=await loadVersionPins(store,ranked);
-        target={ranked,uris:[],unmatched:[],prior,explicitChecks:[],explicitChanges:[],explicitAudit,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:before.uris.length!==101};
+        target={ranked,uris:[],unmatched:[],prior,explicitChecks:[],explicitChanges:explicitAudit&&!priority?(oldStatus.explicitAudit?.changes||[]):[],explicitAudit,priority,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:before.uris.length!==101};
         // The owner has reviewed this existing playlist, except for rockstar.
         // For this migration, keep every other URI exactly as-is. Never infer
         // approval by position unless the song identities align with the chart.
         if(explicitAudit){
           if(before.uris.length!==101||new Set(before.uris).size!==101||ranked.some((x,i)=>!matchesBaseline(x,before.tracks[i],before.uris[i])))throw Error('baseline_not_aligned');
           target.baseline=before.uris.slice();
+          if(priority){
+            target.uris=before.uris.slice();
+            const cache=new Map();
+            for(let i=0;i<101;i++){
+              const item=ranked[i];if(!isKingPriority(item))continue;
+              const old=before.tracks[i];
+              const chosen=old.explicit===true&&explicitAlbumKey(old.album?.name)==='king'&&!cleanLabel(old)?old.uri:await findExplicitKing(item,access,new Set(target.uris.filter((_,j)=>j!==i)),cache);
+              if(!chosen)throw Error('explicit_king_recording_not_found');
+              target.uris[i]=chosen;
+              target.explicitChecks.push({rank:item.rank,uri:chosen,explicit:true,reason:null});
+              if(old.uri!==chosen)target.explicitChanges.push({rank:item.rank,name:item.name,from:old.uri,to:chosen});
+            }
+            await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
+          }
         }else if(correction){
           if(before.uris.length!==101||new Set(before.uris).size!==101||ranked.some((x,i)=>!matchesBaseline(x,before.tracks[i],before.uris[i])))throw Error('baseline_not_aligned');
           const rock=ranked.findIndex(isRockstar);
@@ -599,14 +641,17 @@ export class Top101Sync {
         if(target.originalSnapshot!==before.snapshot)throw Error('Concurrent playlist change detected');
         const used=new Set(target.uris);
         const cache=new Map();
-        const stop=Math.min(101,target.uris.length+(target.explicitAudit?2:3));
+        const stop=Math.min(101,target.uris.length+(target.explicitAudit?3:3));
         for(let i=target.uris.length;i<stop;i++){
           const item=target.ranked[i];
           // In the one-time audit use the exact existing version as the candidate.
           // For weekly new/returning tracks, resolve album and saved pin first.
           const baseUri=target.explicitAudit?target.baseline[i]:await resolveAlbumTrack(item,before,access,used,target.prior,cache);
           const audit=baseUri?await auditExplicit(item,baseUri,before,access,used,target.prior?.[item.id],cache):{uri:null,reason:'catalog_match_failed'};
-          const uri=audit.uri;
+          // For a maintenance audit, retain a genuinely unresolved existing track
+          // and report it, rather than blocking confirmed corrections. Never approve it.
+          const uri=audit.uri||(target.explicitAudit?baseUri:null);
+          if(!audit.uri&&uri)target.unmatched.push({rank:item.rank,id:item.id,name:item.name,artist:item.artist,reason:audit.reason||null});
           target.explicitChecks.push({rank:item.rank,uri,explicit:audit.explicit??null,reason:audit.reason||null});
           if(uri&&baseUri!==uri)target.explicitChanges.push({rank:item.rank,name:item.name,from:baseUri,to:uri});
           if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri||'')||used.has(uri)){
@@ -617,7 +662,7 @@ export class Top101Sync {
         await store.put('target',target);
         await store.put('status',{state:'syncing',stage:'matching',weekly:!!oldStatus.weekly,matched:target.uris.filter(Boolean).length,unmatched:target.unmatched,explicitChanges:target.explicitChanges,lastSyncedAt:oldStatus?.lastSyncedAt||null});
         if(target.uris.length<101){await store.setAlarm(Date.now()+2000);return;}
-        if(target.unmatched.length){await store.put('status',{state:'needs_review',reason:'unmatched_catalog_tracks',matched:target.uris.filter(Boolean).length,unmatched:target.unmatched,explicitChanges:target.explicitChanges,playlistCount:before.uris.length,lastSyncedAt:oldStatus?.lastSyncedAt||null});return;}
+        if(target.unmatched.length&&!target.explicitAudit){await store.put('status',{state:'needs_review',reason:'unmatched_catalog_tracks',matched:target.uris.filter(Boolean).length,unmatched:target.unmatched,explicitChanges:target.explicitChanges,playlistCount:before.uris.length,lastSyncedAt:oldStatus?.lastSyncedAt||null});return;}
         await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
         target.changes=target.ranked.map((x,i)=>({rank:x.rank,name:x.name,from:before.tracks[i]?.album?.name||null,oldUri:before.uris[i],newUri:target.uris[i]})).filter(x=>x.oldUri!==x.newUri);
         await store.put('target',target);
@@ -677,7 +722,7 @@ export class Top101Sync {
       const target=await store.get('target');
       const reason=String(e.message||'');
       const transient=/http_(429|5\d\d)|Playlist changed while reading|No mutation confirmation|Concurrent playlist change detected/.test(reason);
-      if(target&&transient&&(target.retries||0)<4){target.retries=(target.retries||0)+1;await store.put('target',target);await store.put('status',{...oldStatus,state:'syncing',stage:'retrying',reason:safeSyncError(e),matched:target.uris?.filter(Boolean).length??null});await store.setAlarm(Date.now()+60000*target.retries);return;}
+      if(target&&transient&&(target.retries||0)<4){target.retries=(target.retries||0)+1;await store.put('target',target);await store.put('status',{...oldStatus,state:'syncing',stage:'retrying',reason:safeSyncError(e),matched:target.uris?.filter(Boolean).length??null});await store.setAlarm(Date.now()+Math.max(60000*target.retries,(e.retryAfter||0)*1000));return;}
       await store.delete('target');
       const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401'||reason==='playlist_write_http_401';
       if(reauth)await store.delete('auth');
