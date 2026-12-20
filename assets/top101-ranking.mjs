@@ -55,7 +55,7 @@ export function normalizeTrack(raw) {
   };
 }
 
-export async function loadTop101({userId, startMs, endMs, fetcher = fetch}) {
+export async function loadTop101({userId, startMs, endMs, fetcher = fetch, n = 101}) {
   return rankTop101(async (order, offset, limit) => {
     const query = new URLSearchParams({after: String(startMs), before: String(endMs), orderBy: order, offset: String(offset), limit: String(limit)});
     const response = await fetcher(`https://api.stats.fm/api/v1/users/${encodeURIComponent(userId)}/top/tracks?${query}`, {headers:{Accept:'application/json'}});
@@ -63,5 +63,5 @@ export async function loadTop101({userId, startMs, endMs, fetcher = fetch}) {
     const payload = await response.json();
     if (!Array.isArray(payload.items)) throw new Error('Missing stats.fm tracks');
     return payload.items.map(normalizeTrack);
-  });
+  },n);
 }
