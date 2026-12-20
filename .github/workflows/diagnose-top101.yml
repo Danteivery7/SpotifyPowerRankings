@@ -47,6 +47,11 @@ jobs:
           const cutoff=published.asOf||Date.now();
           const opts={userId:'31c4puiblaxm3wzzwg3hfc7t75yq',startMs:Date.parse('2020-11-01T00:00:00-04:00'),endMs:cutoff,fetcher:(url,init)=>fetch(url,{...init,headers:{...init.headers,...headers}})};
           const streams=await loadTop101(opts);
+          const intro=streams.find(x=>x.id==='793130');
+          if(intro)console.log('INTRO '+JSON.stringify(intro));
+          const detail=await (await opts.fetcher('https://api.stats.fm/api/v1/tracks/793130',{headers})).json();
+          const t=detail.item??detail.track??detail;
+          console.log('INTRODETAIL '+JSON.stringify({id:t.id,name:t.name,albums:t.albums,artists:t.artists,durationMs:t.durationMs,externalIds:t.externalIds,explicit:t.explicit}));
           console.log('LIVE '+JSON.stringify({version:status.version,status:status.status,mode:status.mode,matched:status.matched,count:status.playlistCount,reason:status.reason,unmatched:status.unmatched,publishedMode:published.mode,asOf:cutoff}));
           console.log('STREAMTOP '+JSON.stringify(streams.slice(0,5).map(x=>({name:x.name,plays:x.plays}))));
           let power=published.mode==='streams'?null:published.items;
