@@ -1,6 +1,6 @@
 # Spotify Top 101 recording policy
 
-The existing playlist (2z2sua7oEGEhO1hWqY3NU7) is managed in place. The Power Score chart is sourced from stats.fm; Spotify recording selection does not change the score or rank.
+The existing playlist (2z2sua7oEGEhO1hWqY3NU7) is managed in place. The dedicated Top 101 is sourced from stats.fm and ranked exclusively by cumulative stream count from November 1, 2020. Neither Power Score nor listening time affects inclusion or ordering. Exact stream-count ties use stable source track ID order, including ties at the 101st position. Spotify recording selection does not change stream totals or rank. Other website Power Rankings charts retain their existing scoring modes.
 
 ## Permanent version rules
 
