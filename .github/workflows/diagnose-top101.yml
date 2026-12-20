@@ -36,18 +36,24 @@ jobs:
                       print('HTML title:', re.findall(r'<title[^>]*>(.*?)</title>',body,re.I|re.S)[:1],flush=True)
                       print('Cloudflare errors:',re.findall(r'(?:Error|error code)\s*[: ]\s*\d{3,4}',body,re.I)[:5],flush=True)
           PY
-      - name: Check ranked source identifiers
+      - name: Compare power and stream rankings on same cutoff
         run: |
           node --input-type=module <<'JS'
           import {loadTop101} from './assets/top101-ranking.mjs';
-          const opts={userId:'31c4puiblaxm3wzzwg3hfc7t75yq',startMs:Date.parse('2020-11-01T00:00:00-04:00'),endMs:Date.now(),fetcher:(url,init)=>fetch(url,{...init,headers:{...init.headers,'User-Agent':'Mozilla/5.0'}})};
-          try {
-            const tracks=await loadTop101(opts);
-            for(const rank of tracks) console.log('RANK '+JSON.stringify({rank:rank.rank,name:rank.name,artist:rank.artist,id:rank.id,spotifyIds:rank.spotifyIds,albumNames:rank.albumNames,durationMs:rank.durationMs}));
-            const rank=tracks[2];
-            console.log(JSON.stringify({rank:rank.rank,name:rank.name,artist:rank.artist,id:rank.id,spotifyIds:rank.spotifyIds,isrc:rank.isrc,albumNames:rank.albumNames,durationMs:rank.durationMs}));
-            const r=await opts.fetcher('https://api.stats.fm/api/v1/tracks/'+rank.id,{headers:{Accept:'application/json'}});
-            console.log('Track detail HTTP',r.status);
-            if(r.ok){const p=await r.json();const t=p.item??p.track??p;console.log(JSON.stringify({keys:Object.keys(t),externalIds:t.externalIds,spotifyIds:t.spotifyIds,spotifyId:t.spotifyId,externalUrls:t.externalUrls}).slice(0,3000))}
-          } catch(e){console.log('Source check:',e.message)}
+          const origin='https://spotifypowerrankings.danteivery88.workers.dev';
+          const headers={'User-Agent':'Mozilla/5.0','Accept':'application/json'};
+          const published=await (await fetch(origin+'/spotify/rankings',{headers})).json();
+          const status=await (await fetch(origin+'/spotify/status',{headers})).json();
+          const cutoff=published.asOf||Date.now();
+          const opts={userId:'31c4puiblaxm3wzzwg3hfc7t75yq',startMs:Date.parse('2020-11-01T00:00:00-04:00'),endMs:cutoff,fetcher:(url,init)=>fetch(url,{...init,headers:{...init.headers,...headers}})};
+          const streams=await loadTop101(opts);
+          console.log('LIVE '+JSON.stringify({version:status.version,status:status.status,mode:status.mode,matched:status.matched,count:status.playlistCount,reason:status.reason,unmatched:status.unmatched,publishedMode:published.mode,asOf:cutoff}));
+          console.log('STREAMTOP '+JSON.stringify(streams.slice(0,5).map(x=>({name:x.name,plays:x.plays}))));
+          let power=published.mode==='streams'?null:published.items;
+          if(power?.length===101){
+            const a=new Map(power.map(x=>[x.id,x])),b=new Map(streams.map(x=>[x.id,x]));
+            console.log('DIFFERENCE '+JSON.stringify({removed:power.filter(x=>!b.has(x.id)).map(x=>({name:x.name,rank:x.rank,plays:x.plays})),added:streams.filter(x=>!a.has(x.id)).map(x=>({name:x.name,rank:x.rank,plays:x.plays})),moved:streams.filter(x=>a.has(x.id)&&a.get(x.id).rank!==x.rank).length}));
+          }else{
+            console.log('STREAMVERIFIED '+JSON.stringify({exact:published.items?.length===101&&published.items.every((x,i)=>x.id===streams[i].id&&x.plays===streams[i].plays)}));
+          }
           JS
