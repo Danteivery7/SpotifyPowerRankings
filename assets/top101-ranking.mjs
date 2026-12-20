@@ -52,6 +52,7 @@ export function normalizeTrack(raw) {
     albumNames: albums.map(a=>a.name).filter(Boolean),
     durationMs: Number(obj.durationMs ?? obj.duration ?? 0),
     isrc: String(obj.isrc ?? obj.externalIds?.isrc ?? ''),
+    ...(typeof obj.explicit==='boolean'?{explicit:obj.explicit}:{}),
   };
 }
 
