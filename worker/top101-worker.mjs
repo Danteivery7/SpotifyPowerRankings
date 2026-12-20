@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-streams-v20';
+const SYNC_VERSION = 'top101-streams-v21';
 const RANKING_MODE = 'streams';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -242,21 +242,21 @@ function matchesBaseline(rank,t,uri){
 }
 function isTakeMyBreath(rank){return titleBase(rank.name)==='take my breath'&&clean(rank.artist).includes('the weeknd');}
 function isFullTakeMyBreath(t){return t?.name?.trim()==='Take My Breath'&&t?.duration_ms>=330000&&t.duration_ms<=350000&&albumKey(t.album?.name)==='dawn fm'&&playable(t);}
-async function resolveAlbumTrack(rank,before,access,used,prior,cache){
+async function resolveAlbumTrack(rank,before,access,used,prior,cache,diagnostics){
   const preference=preferredAlbum(rank);
-  // stats.fm record 793130 is the 2:18 explicit Flamers 2 opener,
-  // not the identically named Championships recording. Use its provider ID
-  // and accept the same release only after live metadata validation.
+  // Verified source record: the explicit 2:18 Flamers 2 opener.
   if(String(rank.id)==='793130'&&!prior?.[rank.id]){
     const exact=uriFor('4YF1emA5i2eimJJ4DLa27A');
     const valid=t=>playable(t)&&t.explicit===true&&titleBase(t.name)==='intro'&&albumKey(t.album?.name)==='flamers 2'&&(t.artists||[]).some(a=>clean(a.name)==='meek mill')&&Math.abs(t.duration_ms-138370)<3000&&!used.has(t.uri);
+    const describe=t=>({uri:t?.uri,name:t?.name,album:t?.album?.name,albumId:t?.album?.id,artists:t?.artists?.map(a=>a.name),durationMs:t?.duration_ms,explicit:t?.explicit,isPlayable:t?.is_playable,restriction:t?.restrictions?.reason,linkedFrom:t?.linked_from?.uri,used:used.has(t?.uri),valid:valid(t)});
     const current=before.tracks.find(t=>t.uri===exact&&valid(t));
     if(current)return exact;
-    try{const meta=await spotify(access,'/tracks/'+exact.slice(14));if(valid(meta))return meta.uri;}catch(e){if(!/http_(400|403|404)/.test(e.message))throw e;}
-    const list=await albumTracks(access,'5xeG9ijS4cGYGmKXCycDYr','Flamers 2',cache);
-    const hit=list.find(t=>t.track_number===1&&valid(t));
-    if(hit)return hit.uri;
-    return null;
+    let meta=null, list=[], search=[];
+    try{meta=await spotify(access,'/tracks/'+exact.slice(14));if(diagnostics)diagnostics.introDirect=describe(meta);if(valid(meta))return meta.uri;}catch(e){if(diagnostics)diagnostics.introDirect={error:String(e.message)};if(!/http_(400|403|404)/.test(e.message))throw e;}
+    try{list=await albumTracks(access,'5xeG9ijS4cGYGmKXCycDYr','Flamers 2',cache);if(diagnostics)diagnostics.introAlbum=list.filter(t=>t.track_number===1||titleBase(t.name)==='intro').map(describe);const hit=list.find(t=>t.track_number===1&&valid(t));if(hit)return hit.uri;}catch(e){if(diagnostics)diagnostics.introAlbum={error:String(e.message)};if(!/http_(400|403|404)/.test(e.message))throw e;}
+    const result=await spotify(access,'/search?'+new URLSearchParams({q:'track:Intro artist:Meek Mill album:Flamers 2',type:'track',limit:'10'}));
+    search=result.tracks?.items||[];if(diagnostics)diagnostics.introSearch=search.map(describe);
+    return search.find(valid)?.uri||null;
   }
   if(isRockstar(rank)){
     if(used.has(ORIGINAL_ROCKSTAR))return null;
@@ -558,7 +558,11 @@ export class Top101Sync {
             // Preserve a persisted in-flight job across deploys rather than
             // deleting its target/pending write and re-adding tracks.
             const pending=await store.get('target');
-            if(!pending||pending.mode!==RANKING_MODE||!['queued','syncing'].includes(last?.state)){
+            if(pending?.mode===RANKING_MODE&&last?.state==='needs_review'&&last.reason==='unmatched_catalog_tracks'&&pending.uris?.length===101&&pending.uris.some(x=>!x)&&!pending.pending){
+              // Resume only missing catalog records, not the 100 already verified.
+              last={state:'queued',stage:'repairing_catalog',weekly:!!last?.weekly,matched:pending.uris.filter(Boolean).length,lastSyncedAt:last?.lastSyncedAt||null};
+              await store.put('status',last);
+            }else if(!pending||pending.mode!==RANKING_MODE||!['queued','syncing'].includes(last?.state)){
               await store.delete('target');
               last={state:'queued',weekly:!!last?.weekly,lastSyncedAt:last?.lastSyncedAt||null};
               await store.put('status',last);
@@ -572,7 +576,7 @@ export class Top101Sync {
       if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
         this.kick();
       }
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],kingTracks:last?.kingTracks||[],mode:last?.mode||null,version:SYNC_VERSION});
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],kingTracks:last?.kingTracks||[],mode:last?.mode||null,catalogDiagnostics:last?.catalogDiagnostics||null,version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -683,6 +687,29 @@ export class Top101Sync {
           await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
         }
         await store.put('target',target);
+      }
+      if(oldStatus.stage==='repairing_catalog'&&target?.uris?.length===101){
+        if(target.originalSnapshot!==before.snapshot)throw Error('Concurrent playlist change detected');
+        const used=new Set(target.uris.filter(Boolean)),cache=new Map(),diagnostics={};
+        for(let i=0;i<target.uris.length;i++){
+          if(target.uris[i])continue;
+          const item=target.ranked[i];
+          const base=await resolveAlbumTrack(item,before,access,used,target.prior,cache,diagnostics);
+          const audit=base?await auditExplicit(item,base,before,access,used,target.prior?.[item.id],cache):{uri:null,reason:'catalog_match_failed'};
+          if(audit.uri&&!used.has(audit.uri)){
+            target.uris[i]=audit.uri;used.add(audit.uri);
+            target.unmatched=target.unmatched.filter(x=>x.rank!==item.rank);
+            target.explicitChecks=target.explicitChecks.filter(x=>x.rank!==item.rank);
+            target.explicitChecks.push({rank:item.rank,uri:audit.uri,explicit:audit.explicit??null,reason:audit.reason||audit.review||null});
+            if(audit.review)(target.review??=[]).push({rank:item.rank,id:item.id,name:item.name,artist:item.artist,reason:audit.review});
+          }
+        }
+        await store.put('target',target);
+        if(target.uris.some(x=>!x)){
+          await store.put('status',{state:'needs_review',reason:'unmatched_catalog_tracks',matched:target.uris.filter(Boolean).length,unmatched:target.unmatched,playlistCount:before.uris.length,catalogDiagnostics:diagnostics,lastSyncedAt:oldStatus.lastSyncedAt||null});return;
+        }
+        await store.put('backup',{uris:before.uris,snapshot:before.snapshot,created:Date.now()});
+        await store.put('status',{...oldStatus,state:'syncing',stage:'writing',matched:101,catalogDiagnostics:diagnostics});
       }
       if(target.ranked&&target.uris.length<101){
         if(target.originalSnapshot!==before.snapshot)throw Error('Concurrent playlist change detected');
