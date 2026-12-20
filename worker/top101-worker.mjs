@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-streams-v22';
+const SYNC_VERSION = 'top101-streams-v23';
 const RANKING_MODE = 'streams';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -176,26 +176,39 @@ const albumRules = [
   ['big sean','What You Expect',['What A Life']],
   ['dmx','The Definition of X: The Pick of the Litter',[]]
 ];
-function albumKey(v){return clean(v).replace(/\s+(?:deluxe(?: edition| version)?|expanded edition|anniversary edition|explicit version|edited version|remastered(?: \d+)?)$/,'').trim();}
+function albumKey(v){return clean(v).replace(/\s+(?:deluxe(?: edition| version)?|expanded edition|anniversary edition|(?:explicit|clean|edited|censored)(?: edition| version)?|remastered(?: \d+)?)$/,'').trim();}
+function nonOriginalRelease(name){return /\b(?:greatest hits|best of|essential collection|the collection|compilation|official music video|itunes originals|v cast|screwed|chopped|karaoke|tribute|radio edit|sped up|slowed)\b/i.test(name||'');}
+function studioCandidate(t){return t?.album?.album_type==='album'&&!nonOriginalRelease(t.album?.name)&&!cleanLabel(t);}
+function sourceRelease(rank){const title=titleBase(rank.name);return (rank.albumNames||[]).find(a=>albumKey(a)!==title&&!/\bsingle\b/i.test(a)&&!nonOriginalRelease(a));}
 function preferredAlbum(rank){
   const title=titleBase(rank.name), people=clean(rank.artist);
   for(const [artist,album,titles] of albumRules){
     if((people.includes(artist)||rank.id==='2752480'&&artist==='kanye west')&&titles.some(t=>titleBase(t)===title))return {name:album,key:albumKey(album),strict:true};
   }
-  const source=(rank.albumNames||[]).find(a=>albumKey(a)!==title&&!/\bsingle\b|official music video|greatest hits|itunes originals|v cast|screwed|chopped/i.test(a));
-  return source?{name:source,key:albumKey(source),strict:false}:null;
+  const source=sourceRelease(rank);
+  return source?{name:source,key:albumKey(source),strict:true,source:true}:null;
 }
 function playable(t){return !!t&&t.is_playable!==false&&!t.restrictions?.reason&&/^spotify:track:[A-Za-z0-9]{22}$/.test(t.uri||'');}
 function songIdentity(rank,t,preference){
-  if(!playable(t))return false;
+  if(!playable(t)||cleanLabel(t))return false;
   const name=titleBase(rank.name),actual=titleBase(t.name);
-  if(name!==actual)return false;
+  if(!name||name!==actual)return false;
   const expected=(rank.artistNames?.length?rank.artistNames:rank.artist?[rank.artist]:[]).map(clean).filter(Boolean);
   if(rank.id==='2752480'&&!expected.length)expected.push('kanye west');
   const artist=(t.artists||[]).map(a=>clean(a.name));
   const core=expected.filter(a=>a!=='dj molasses'&&a!=='drama');
-  if(!core.length||!core.some(a=>artist.includes(a)))return false;
-  if(!preference?.strict&&!core.every(a=>artist.includes(a))&&!clean(rank.name).includes(artist[0]||'__'))return false;
+  if(!core.length||!core.every(a=>artist.includes(a)))return false;
+  const direct=(rank.spotifyIds||[]).some(id=>uriFor(id)===t.uri||uriFor(id)===t.linked_from?.uri);
+  const isrc=rank.isrc&&t.external_ids?.isrc&&norm(rank.isrc)===norm(t.external_ids.isrc);
+  const distance=rank.durationMs>0&&t.duration_ms>0?Math.abs(rank.durationMs-t.duration_ms):null;
+  // Require matching recording length or an independently linked recording.
+  // The individually approved extended/remix overrides are handled separately.
+  if(distance!==null&&distance>8000&&!isrc)return false;
+  const featured=clean(rank.name);
+  if(artist.some(a=>!core.includes(a)&&!featured.includes(a))&&!direct&&!isrc&&!(albumMatches(t,preference)&&distance!==null&&distance<3000))return false;
+  if(rank.explicit===true&&t.explicit!==true)return false;
+  if(preference?.strict&&!albumMatches(t,preference))return false;
+  if(nonOriginalRelease(t.album?.name)&&!albumMatches(t,preference))return false;
   return true;
 }
 function albumMatches(t,preference){
@@ -314,28 +327,46 @@ async function resolveAlbumTrack(rank,before,access,used,prior,cache,diagnostics
   if(!preference&&same.some(t=>t.album?.album_type==='album'&&correctLength(t)))return chooseAlbumVersion(rank,same.filter(t=>t.album?.album_type==='album'&&correctLength(t)),used,null).uri;
   const name=titleBase(rank.name);
   const artist=(rank.artistNames||[]).find(a=>a!=='DJ Molasses'&&a!=='Drama')||rank.artist||(rank.id==='2752480'?'Kanye West':'');
-  const q=preference?'track:'+name+' album:'+preference.name:name+' '+artist;
+  const queries=preference?['track:'+name+' artist:'+artist+' album:'+preference.name,name+' '+artist]:['track:'+name+' artist:'+artist,name+' '+artist];
   let catalog=[];
-  try{
-    const result=await spotify(access,'/search?'+new URLSearchParams({q,type:'track',limit:'10'}));
-    catalog=result.tracks?.items||[];
-  }catch(e){if(/http_429|http_401/.test(e.message))throw e;}
+  for(const q of [...new Set(queries)]){
+    try{
+      const result=await spotify(access,'/search?'+new URLSearchParams({q,type:'track',limit:'10'}));
+      catalog.push(...(result.tracks?.items||[]));
+    }catch(e){if(/http_(429|401|5\d\d)/.test(e.message))throw e;}
+  }
+  // Provider-linked catalog records are evidence, never blindly inserted.
+  for(const id of [...new Set(rank.spotifyIds||[])].slice(0,5)){
+    if(used.has(uriFor(id))||catalog.some(t=>t.uri===uriFor(id)))continue;
+    try{catalog.push(await spotify(access,'/tracks/'+id));}
+    catch(e){if(!/http_(400|403|404)/.test(e.message))throw e;}
+  }
   const all=[...same,...catalog].filter(correctLength);
-  const wanted=preference?all.filter(t=>albumMatches(t,preference)):all.filter(t=>t.album?.album_type==='album');
+  const wanted=preference?all.filter(t=>albumMatches(t,preference)):all.filter(studioCandidate);
+  const validAlbums=wanted.filter(t=>songIdentity(rank,t,preference)&&!used.has(t.uri));
+  // When there is no reliable source album, conflicting studio releases must
+  // not be decided by arbitrary catalog order. A provider-linked studio album
+  // or one unambiguous album name is sufficient.
+  if(!preference&&new Set(validAlbums.map(t=>albumKey(t.album?.name))).size>1){
+    const linked=validAlbums.filter(t=>(rank.spotifyIds||[]).includes(t.uri.slice(14))||rank.isrc&&norm(t.external_ids?.isrc)===norm(rank.isrc));
+    if(new Set(linked.map(t=>albumKey(t.album?.name))).size!==1)return null;
+    return chooseAlbumVersion(rank,linked,used,null)?.uri||null;
+  }
   const hit=chooseAlbumVersion(rank,wanted,used,preference);
   if(hit)return hit.uri;
   if(explicit)return null; // user-selected canonical release is not optional
   // No album exists for some legitimate single/remix releases. Retain an
   // identified playable recording, otherwise validate a provider ID by metadata.
-  const good=chooseAlbumVersion(rank,all,used,preference);
+  const standalone=t=>t.album?.album_type==='single'&&(rank.spotifyIds||[]).includes(t.uri.slice(14))&&!nonOriginalRelease(t.album?.name)&&!cleanLabel(t);
+  const good=chooseAlbumVersion(rank,all.filter(standalone),used,preference);
   if(good)return good.uri;
   const uri=await resolveTrack(rank,before,access,used,{});
   if(!uri)return null;
   const existingTrack=before.tracks.find(t=>t.uri===uri);
-  if(existingTrack)return songIdentity(rank,existingTrack,preference)?uri:null;
+  if(existingTrack)return songIdentity(rank,existingTrack,preference)&&(studioCandidate(existingTrack)||standalone(existingTrack))?uri:null;
   try{
     const meta=await spotify(access,'/tracks/'+uri.slice(14));
-    return songIdentity(rank,meta,preference)&&correctLength(meta)?uri:null;
+    return songIdentity(rank,meta,preference)&&correctLength(meta)&&(studioCandidate(meta)||standalone(meta))?uri:null;
   }catch(e){if(/http_429|http_401/.test(e.message))throw e;return null;}
 }
 // Spotify's explicit=false can mean either genuinely non-explicit or unknown.
@@ -352,7 +383,7 @@ const sameRecording=(a,b)=>{
 };
 const explicitAlbumKey=v=>albumKey(v).replace(/\s+(?:clean|edited|censored|explicit)(?: version| edition)?$/,'').trim();
 function selectExplicit(current,tracks,used){
-  const eligible=tracks.filter(t=>t.explicit===true&&!cleanLabel(t)&&sameRecording(current,t)&&!used.has(t.uri));
+  const eligible=tracks.filter(t=>t.explicit===true&&!cleanLabel(t)&&sameRecording(current,t)&&!used.has(t.uri)&&explicitAlbumKey(t.album?.name)===explicitAlbumKey(current.album?.name));
   const preferred=explicitAlbumKey(current.album?.name);
   // Keep the original album when a playable uncensored edition exists.
   const score=t=>(explicitAlbumKey(t.album?.name)===preferred?100:0)+(t.album?.album_type==='album'?20:0)-(Math.abs((t.duration_ms||0)-(current.duration_ms||0))/1000);
@@ -832,8 +863,13 @@ export class Top101Sync {
       // Never guess missing track identities, and do not blindly repeat failed mutations.
       const target=await store.get('target');
       const reason=String(e.message||'');
-      const transient=/http_(429|5\d\d)|Playlist changed while reading|No mutation confirmation|Concurrent playlist change detected/.test(reason);
-      if(target&&transient&&(target.retries||0)<4){target.retries=(target.retries||0)+1;await store.put('target',target);await store.put('status',{...oldStatus,state:'syncing',stage:'retrying',reason:safeSyncError(e),matched:target.uris?.filter(Boolean).length??null});await store.setAlarm(Date.now()+Math.max(60000*target.retries,(e.retryAfter||0)*1000));return;}
+      const transient=/http_(429|5\d\d)|stats\.fm returned (429|5\d\d)|Playlist changed while reading|No mutation confirmation|Concurrent playlist change detected/.test(reason);
+      const attempts=(target?.retries||oldStatus?.retries||0);
+      if(transient&&attempts<6){
+        if(target){target.retries=attempts+1;await store.put('target',target);}
+        await store.put('status',{...oldStatus,state:'syncing',stage:'retrying',retries:attempts+1,reason:safeSyncError(e),matched:target?.uris?.filter(Boolean).length??null});
+        await store.setAlarm(Date.now()+Math.max(60000*(attempts+1),(e.retryAfter||0)*1000));return;
+      }
       await store.delete('target');
       const reauth=reason==='token_invalid_grant'||reason==='profile_http_401'||reason==='playlist_http_401'||reason==='playlist_write_http_401';
       if(reauth)await store.delete('auth');
@@ -878,7 +914,8 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event,env,ctx){
-    const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date(event.scheduledTime)));
-    if(hour===9)ctx.waitUntil(stub(env).fetch('https://internal/weekly',{method:'POST'}));
+    const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime));
+    const hour=Number(parts.find(x=>x.type==='hour')?.value),day=parts.find(x=>x.type==='weekday')?.value;
+    if(day==='Sun'&&hour>=9)ctx.waitUntil(stub(env).fetch('https://internal/weekly',{method:'POST'}));
   }
 };
