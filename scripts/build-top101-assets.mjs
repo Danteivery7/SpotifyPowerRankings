@@ -1,3 +1,4 @@
+import './test-top101-safety.mjs';
 import { cpSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 const out = '.top101-public';
 rmSync(out,{recursive:true,force:true});
