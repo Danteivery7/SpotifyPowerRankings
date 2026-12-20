@@ -26,11 +26,11 @@ jobs:
                   print(path, type(e).__name__, str(e)[:200], flush=True)
                   continue
               print(path, 'HTTP', response.code, 'type', response.headers.get('Content-Type'), 'server', response.headers.get('Server'), flush=True)
-              body=response.read(4096).decode('utf-8','replace')
+              body=response.read(30000).decode('utf-8','replace')
               if path=='/spotify/status':
                   try:
                       d=json.loads(body)
-                      print(json.dumps({k:d.get(k) for k in ('connected','status','version','reason','stage','matched','partial','lastSyncedAt')}),flush=True)
+                      print(json.dumps({k:d.get(k) for k in ('connected','status','version','reason','stage','matched','partial','lastSyncedAt','catalogDiagnostics','playlistCount','mode','unmatched')}),flush=True)
                   except ValueError:
                       import re
                       print('HTML title:', re.findall(r'<title[^>]*>(.*?)</title>',body,re.I|re.S)[:1],flush=True)
