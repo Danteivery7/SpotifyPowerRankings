@@ -10,7 +10,7 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-explicit-priority-v15';
+const SYNC_VERSION = 'top101-explicit-king-v16';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -347,7 +347,14 @@ function isKingPriority(rank){return ['top back','what you know'].includes(expli
 async function findExplicitKing(rank,access,used,cache){
   const title=explicitTitle(rank.name);
   const expectedTrack=title==='top back'?9:3;
-  for(const id of albums.king){
+  // Spotify catalog ID of the explicit 4:42 King album recording,
+  // independently cross-checked against the catalog metadata.
+  const exactId=title==='top back'?'4LE8fR53Pjd6xmHBUlxArg':'0CAJdthKDdRjB2h8YOguN6';
+  try{
+    const t=await spotify(access,'/tracks/'+exactId);
+    if(t.explicit===true&&playable(t)&&explicitAlbumKey(t.album?.name)==='king'&&explicitTitle(t.name)===title&&!used.has(t.uri)&&(t.artists||[]).some(a=>clean(a.name)==='t i')&&Math.abs(t.duration_ms-(title==='top back'?282000:274000))<5000)return t.uri;
+  }catch(e){if(!/http_(400|403|404)/.test(e.message))throw e;}
+  for(const id of ['2X7s6Gt8Xz2qEwlw4GVcQo',...albums.king]){
     try{
       const list=await albumTracks(access,id,'King',cache);
       const hit=list.find(t=>t.track_number===expectedTrack&&explicitTitle(t.name)===title&&t.explicit===true&&playable(t)&&!used.has(t.uri)&&(t.artists||[]).some(a=>clean(a.name)==='t i')&&(title==='top back'?Math.abs(t.duration_ms-282000)<5000:Math.abs(t.duration_ms-274000)<5000));
@@ -366,7 +373,7 @@ async function auditExplicit(rank,uri,before,access,used,pin,cache){
   let current=before.tracks.find(t=>t.uri===uri);
   if(!current)current=await spotify(access,'/tracks/'+uri.slice(14));
   if(!playable(current))return {uri:null,reason:'unavailable'};
-  if(current.explicit===true&&!cleanLabel(current))return {uri,explicit:true,checked:true};
+  if(current.explicit===true&&!cleanLabel(current)&&(!isKingPriority(rank)||explicitAlbumKey(current.album?.name)==='king'))return {uri,explicit:true,checked:true};
   if(isKingPriority(rank)){const correct=await findExplicitKing(rank,access,used,cache);return correct?{uri:correct,explicit:true,checked:true}:{uri:null,reason:'explicit_king_recording_not_found'};}
   const topBack=explicitTitle(rank.name)==='top back'&&clean(rank.artist).includes('t i');
   // A previously audited non-explicit original may be reused. Known clean
@@ -469,6 +476,7 @@ async function publishVerified(store,target,actual){
   const rockIndex=target.ranked.findIndex(isRockstar);
   if(rockIndex>=0&&(!isOriginalRockstar(actual.tracks[rockIndex])||actual.uris[rockIndex]!==ORIGINAL_ROCKSTAR))throw Error('rockstar_version_unconfirmed');
   if(target.explicitChecks?.some(x=>x.explicit===true&&actual.tracks[x.rank-1]?.explicit!==true))throw Error('explicit_version_unconfirmed');
+  if(target.ranked.some((rank,i)=>isKingPriority(rank)&&(!actual.tracks[i]?.explicit||explicitAlbumKey(actual.tracks[i]?.album?.name)!=='king')))throw Error('explicit_king_recording_not_found');
   const checks=new Map((target.explicitChecks||[]).map(x=>[x.rank,x]));
   const pins=Object.fromEntries(target.ranked.map((rank,i)=>{const record=versionRecord(rank,actual.tracks[i],actual.uris[i]);const prior=target.prior?.[rank.id];const checked=checks.get(i+1);record.uncensoredPolicy=checked&&!checked.reason?2:prior?.uri===record.uri?prior.uncensoredPolicy||0:0;return [versionKey(rank),record];}));
   // Never delete these records when a song drops out of the chart.
