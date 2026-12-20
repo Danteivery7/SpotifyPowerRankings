@@ -10,7 +10,8 @@ const START = Date.parse('2020-11-01T00:00:00-04:00');
 const CALLBACK = ORIGIN + '/callback';
 const SCOPES = 'playlist-read-private playlist-modify-public playlist-modify-private';
 const playlistPath = '/playlists/' + PLAYLIST;
-const SYNC_VERSION = 'top101-stable-pins-v17';
+const SYNC_VERSION = 'top101-streams-v18';
+const RANKING_MODE = 'streams';
 const json = (obj, status=200) => Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -481,6 +482,7 @@ async function confirmUnchanged(access,before,account){
 }
 async function publishVerified(store,target,actual){
   if(!equal(actual.uris,target.uris)||actual.uris.length!==101||new Set(actual.uris).size!==101)throw Error('No mutation confirmation');
+  if(target.mode!==RANKING_MODE||target.ranked.some((x,i)=>!Number.isSafeInteger(x.plays)||x.rank!==i+1||(i>0&&x.plays>target.ranked[i-1].plays)))throw Error('Invalid stream ranking target');
   const takeIndex=target.ranked.findIndex(isTakeMyBreath);
   if(takeIndex>=0&&!isFullTakeMyBreath(actual.tracks[takeIndex]))throw Error('take_my_breath_version_unconfirmed');
   const rockIndex=target.ranked.findIndex(isRockstar);
@@ -496,10 +498,10 @@ async function publishVerified(store,target,actual){
   if(target.explicitChecks?.length===101)await store.put('explicitAuditV15Complete',true);
   const previousRanks=new Map((target.previousRanks||[]).map(x=>[x.id,x.rank]));
   const items=target.ranked.map((x,i)=>({...x,...(isRockstar(x)?{name:'rockstar (feat. 21 Savage)',artist:'Post Malone, 21 Savage',image:actual.tracks[i]?.album?.images?.[0]?.url||x.image}:{}),spotifyUri:target.uris[i],spotifyAlbum:actual.tracks[i]?.album?.name||null,spotifyTitle:actual.tracks[i]?.name||null,spotifyExplicit:actual.tracks[i]?.explicit??null,spotifyDurationMs:actual.tracks[i]?.duration_ms||null,movement:target.previousRanks?(previousRanks.has(x.id)?previousRanks.get(x.id)-x.rank:'new'):null}));
-  await store.put('published',{week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
+  await store.put('published',{mode:RANKING_MODE,week:target.week,asOf:target.cutoff,comparisonAsOf:target.previousRanks?target.comparisonCutoff:null,items});
   await store.put('rebuildComplete',true);
   await store.delete('target');
-  await store.put('status',{state:'verified',matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,pinnedVersions:101,explicitAudit:{checked:target.explicitChecks?.length||0,unresolved:[...(target.unmatched||[]),...(target.review||[])],explicitCount:actual.tracks.filter(t=>t.explicit===true).length,nonExplicitCount:actual.tracks.filter(t=>t.explicit!==true).length,changes:target.explicitChanges||[]},rockstar:rockIndex>=0?{rank:rockIndex+1,title:actual.tracks[rockIndex]?.name,album:actual.tracks[rockIndex]?.album?.name,durationMs:actual.tracks[rockIndex]?.duration_ms,uri:actual.uris[rockIndex]}:null,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to),kingTracks:target.ranked.flatMap((rank,i)=>isKingPriority(rank)?[{rank:i+1,title:actual.tracks[i]?.name,album:actual.tracks[i]?.album?.name,explicit:actual.tracks[i]?.explicit,uri:actual.uris[i]}]:[])});
+  await store.put('status',{state:'verified',mode:RANKING_MODE,matched:101,playlistCount:101,takeMyBreath:takeIndex>=0?{rank:takeIndex+1,title:actual.tracks[takeIndex]?.name,album:actual.tracks[takeIndex]?.album?.name,durationMs:actual.tracks[takeIndex]?.duration_ms,uri:actual.uris[takeIndex]}:null,lastSyncedAt:new Date().toISOString(),writes:target.writes||0,pinnedVersions:101,explicitAudit:{checked:target.explicitChecks?.length||0,unresolved:[...(target.unmatched||[]),...(target.review||[])],explicitCount:actual.tracks.filter(t=>t.explicit===true).length,nonExplicitCount:actual.tracks.filter(t=>t.explicit!==true).length,changes:target.explicitChanges||[]},rockstar:rockIndex>=0?{rank:rockIndex+1,title:actual.tracks[rockIndex]?.name,album:actual.tracks[rockIndex]?.album?.name,durationMs:actual.tracks[rockIndex]?.duration_ms,uri:actual.uris[rockIndex]}:null,albumChanges:(target.changes||[]).map(x=>({rank:x.rank,name:x.name,from:x.from,to:actual.tracks[x.rank-1]?.album?.name||null})).filter(x=>x.from!==x.to),kingTracks:target.ranked.flatMap((rank,i)=>isKingPriority(rank)?[{rank:i+1,title:actual.tracks[i]?.name,album:actual.tracks[i]?.album?.name,explicit:actual.tracks[i]?.explicit,uri:actual.uris[i]}]:[])});
   if(target.priority){
     await store.put('status',{...(await store.get('status')),state:'queued',stage:'explicit_audit'});
     await store.setAlarm(Date.now()+5000);
@@ -535,14 +537,14 @@ export class Top101Sync {
           // A deployment is not a new chart date. Leave a fully verified
           // playlist alone; only the Sunday schedule changes its ranking.
           // Recovery still queues an unfinished or unverified sync.
-          if(last?.state==='verified'&&last.playlistCount===101&&published?.items?.length===101&&await store.get('versionRegistryInitialized')){
+          if(last?.state==='verified'&&last.playlistCount===101&&published?.mode===RANKING_MODE&&published?.items?.length===101&&await store.get('versionRegistryInitialized')){
             await store.put('recoveryVersion',SYNC_VERSION);
           }else{
             await store.put('recoveryVersion',SYNC_VERSION);
             // Preserve a persisted in-flight job across deploys rather than
             // deleting its target/pending write and re-adding tracks.
             const pending=await store.get('target');
-            if(!pending||!['queued','syncing'].includes(last?.state)){
+            if(!pending||pending.mode!==RANKING_MODE||!['queued','syncing'].includes(last?.state)){
               await store.delete('target');
               last={state:'queued',weekly:!!last?.weekly,lastSyncedAt:last?.lastSyncedAt||null};
               await store.put('status',last);
@@ -556,7 +558,7 @@ export class Top101Sync {
       if(auth&&!this.busy&&['queued','syncing'].includes(last?.state)&&last?.stage!=='retrying'){
         this.kick();
       }
-      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],kingTracks:last?.kingTracks||[],version:SYNC_VERSION});
+      return json({connected:!!auth, status:last?.state||'not_connected', lastSyncedAt:last?.lastSyncedAt||null, stage:last?.stage||null, matched:last?.matched??null, remaining:last?.remaining??null, reason:last?.reason||null, playlistCount:last?.playlistCount??null,writes:last?.writes??null,unmatched:last?.unmatched||[],albumChanges:last?.albumChanges||[],takeMyBreath:last?.takeMyBreath||null,rockstar:last?.rockstar||null,pinnedVersions:last?.pinnedVersions??null,explicitAudit:last?.explicitAudit||null,explicitChanges:last?.explicitChanges||[],kingTracks:last?.kingTracks||[],mode:last?.mode||null,version:SYNC_VERSION});
     }
     if(route==='/authorize'&&req.method==='POST') {
       if(this.busy)return json({error:'sync_busy'},409);
@@ -589,7 +591,7 @@ export class Top101Sync {
     if(route==='/weekly'&&req.method==='POST') {
       const last=await store.get('status');
       const published=await store.get('published');
-      if(published?.asOf===sundayCutoff()&&last?.state==='verified')return json({queued:false,unchanged:true});
+      if(published?.mode===RANKING_MODE&&published?.asOf===sundayCutoff()&&last?.state==='verified')return json({queued:false,unchanged:true});
       if(await store.get('auth')&&!this.busy&&!['queued','syncing'].includes(last?.state)){
         await store.delete('target');
         await store.put('status',{state:'queued',weekly:true,lastSyncedAt:last?.lastSyncedAt||null});
@@ -619,8 +621,8 @@ export class Top101Sync {
         await store.put('status',{state:'syncing',stage:'ranking',weekly:!!oldStatus.weekly,lastSyncedAt:oldStatus?.lastSyncedAt||null});
         const saved=await store.get('published');
         const initialized=await store.get('versionRegistryInitialized');
-        const correction=!initialized&&!oldStatus.weekly;
-        const explicitAudit=!await store.get('explicitAuditV15Complete')&&!oldStatus.weekly&&saved?.items?.length===101;
+        const correction=!initialized&&!oldStatus.weekly&&saved?.mode===RANKING_MODE;
+        const explicitAudit=!await store.get('explicitAuditV15Complete')&&!oldStatus.weekly&&saved?.mode===RANKING_MODE&&saved?.items?.length===101;
         const priority=explicitAudit&&!await store.get('explicitKingPriorityComplete');
         const maintenance=correction||explicitAudit;
         const cutoff=maintenance&&saved?.items?.length===101?saved.asOf:oldStatus.weekly?sundayCutoff():Date.now();
@@ -630,11 +632,11 @@ export class Top101Sync {
         let previousRanks=null;
         try{
           const last=await store.get('published');
-          const prior=last?.asOf===comparisonCutoff?last.items:await loadTop101({userId:STATS_USER,startMs:START,endMs:comparisonCutoff});
+          const prior=last?.mode===RANKING_MODE&&last?.asOf===comparisonCutoff?last.items:await loadTop101({userId:STATS_USER,startMs:START,endMs:comparisonCutoff});
           if(prior.length===101)previousRanks=prior.map(x=>({id:x.id,rank:x.rank}));
         }catch{/* Missing comparison does not block the playlist or create invented arrows. */}
         const prior=await loadVersionPins(store,ranked);
-        target={ranked,uris:[],unmatched:[],prior,explicitChecks:[],explicitChanges:explicitAudit&&!priority?(oldStatus.explicitAudit?.changes||[]):[],review:[],explicitAudit,priority,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:before.uris.length!==101};
+        target={mode:RANKING_MODE,ranked,uris:[],unmatched:[],prior,explicitChecks:[],explicitChanges:explicitAudit&&!priority?(oldStatus.explicitAudit?.changes||[]):[],review:[],explicitAudit,priority,created:Date.now(),originalSnapshot:before.snapshot,cutoff,week:easternDateKey(sundayCutoff(cutoff)),comparisonCutoff,previousRanks,writes:0,rebuild:before.uris.length!==101};
         // The owner has reviewed this existing playlist, except for rockstar.
         // For this migration, keep every other URI exactly as-is. Never infer
         // approval by position unless the song identities align with the chart.
@@ -700,7 +702,7 @@ export class Top101Sync {
         await store.put('target',target);
       }
       if(Date.now()-target.created>24*3600000)throw Error('Sync target expired; reauthorize or wait for next weekly run');
-      if(target.uris.length!==101||target.uris.some(uri=>!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri||''))||new Set(target.uris).size!==101)throw Error('Invalid target');
+      if(target.mode!==RANKING_MODE||target.ranked.some((x,i)=>!Number.isSafeInteger(x.plays)||x.rank!==i+1||(i>0&&x.plays>target.ranked[i-1].plays))||target.uris.length!==101||target.uris.some(uri=>!/^spotify:track:[A-Za-z0-9]{22}$/.test(uri||''))||new Set(target.uris).size!==101)throw Error('Invalid target');
       if(equal(before.uris,target.uris)){await publishVerified(store,target,before);return;}
       // Never issue two edits against a stale Spotify snapshot. Each batch
       // does exactly one edit, then re-reads the actual playlist before planning
