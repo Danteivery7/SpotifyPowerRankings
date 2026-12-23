@@ -1,5 +1,6 @@
 import { loadTop101, extractSpotifyIds } from '../assets/top101-ranking.mjs';
 import { planSync } from '../scripts/top101-sync.mjs';
+import { annualStep, annualStatus, cycleDue } from './annual-top10.mjs';
 import { easternMs, easternDateKey, shiftEasternDays } from '../assets/live-rankings.js';
 
 const ORIGIN = 'https://spotifypowerrankings.danteivery88.workers.dev';
@@ -42,11 +43,11 @@ async function owner(access) {
   if(!me.id||list.id!==PLAYLIST||list.owner?.id!==me.id)throw Error('owner_mismatch');
   return me.id;
 }
-async function readPlaylist(access) {
-  const meta=()=>spotify(access,playlistPath+'?fields=id,owner(id),snapshot_id');
+async function readPlaylist(access,path=playlistPath) {
+  const meta=()=>spotify(access,path+'?fields=id,owner(id),snapshot_id');
   const before=await meta(), uris=[], tracks=[];
   for(let offset=0;offset<1000;) {
-    const p=await spotify(access,playlistPath+'/items?limit=50&offset='+offset);
+    const p=await spotify(access,path+'/items?limit=50&offset='+offset);
     if(!Array.isArray(p.items))throw Error('Invalid Spotify playlist page');
     for(const row of p.items) {
       const t=row.item??row.track;
@@ -603,8 +604,30 @@ function safeSyncError(error) {
 export class Top101Sync {
   constructor(ctx,env){this.ctx=ctx;this.env=env;this.busy=false;}
   kick(){if(!this.busy)this.ctx.waitUntil(this.alarm());}
+  async runAnnual(){
+    if(this.busy)return;
+    this.busy=true;
+    const store=this.ctx.storage;
+    try{
+      if(!cycleDue(Date.now(),await store.get('annualTop10:control')||{}))return;
+      const weekly=await store.get('status');
+      if(['queued','syncing'].includes(weekly?.state))return;
+      // On Sundays the existing weekly job has priority; no annual work can
+      // consume its alarm or refresh token while its scheduled sync is due.
+      const day=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(new Date());
+      if(day==='Sun'&&((await store.get('published'))?.asOf!==sundayCutoff()||weekly?.state!=='verified'))return;
+      await annualStep({store,userId:STATS_USER,token,spotify,readPlaylist,resolveAlbumTrack,auditExplicit,loadVersionPins,safeSyncError});
+    }finally{this.busy=false;}
+  }
   async fetch(req) {
     const route=new URL(req.url).pathname, store=this.ctx.storage;
+    if(route==='/annual-status'&&req.method==='GET'){
+      // Only the fixed, already-authorized, due cycle may be advanced.
+      // Public callers cannot choose a playlist, year, song, or write action.
+      if(!this.busy&&cycleDue(Date.now(),await store.get('annualTop10:control')||{}))this.ctx.waitUntil(this.runAnnual());
+      return json(await annualStatus(store));
+    }
+    if(route==='/annual'&&req.method==='POST'){await this.runAnnual();return json(await annualStatus(store));}
     if(route==='/rankings')return json(await store.get('published')||{items:[]});
     if(route==='/status') {
       const auth=await store.get('auth');
@@ -895,6 +918,7 @@ export default {
   async fetch(req,env){
     const url=new URL(req.url);
     if(url.origin!==ORIGIN&&['/callback','/spotify/connect','/spotify/status'].includes(url.pathname))return json({error:'Use the official site'},400);
+    if(url.pathname==='/spotify/annual-status'&&url.origin===ORIGIN&&req.method==='GET')return stub(env).fetch('https://internal/annual-status');
     if(url.pathname==='/spotify/status')return stub(env).fetch('https://internal/status');
     if(url.pathname==='/spotify/rankings')return stub(env).fetch('https://internal/rankings');
     if(url.pathname==='/spotify/connect'&&req.method==='GET'){
@@ -925,6 +949,14 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event,env,ctx){
+    if(event.cron==='*/2 * 1,2,23 1,12 *'){
+      const now=new Date(event.scheduledTime);
+      const date=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,Number(x.value)]));
+      const initial=date.year===2026&&date.month===12&&date.day===23;
+      const annual=date.month===1&&(date.day===1||date.day===2)&&(date.day===2||date.hour>9||date.hour===9&&date.minute>=5);
+      if(initial||annual)ctx.waitUntil(stub(env).fetch('https://internal/annual',{method:'POST'}));
+      return;
+    }
     const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.scheduledTime));
     const hour=Number(parts.find(x=>x.type==='hour')?.value),day=parts.find(x=>x.type==='weekday')?.value;
     if(day==='Sun'&&hour>=9)ctx.waitUntil(stub(env).fetch('https://internal/weekly',{method:'POST'}));
