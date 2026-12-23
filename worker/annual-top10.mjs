@@ -82,7 +82,10 @@ async function lifetimeCounts({entries,userId,endMs,fetcher=fetch}){
       const rank=normalizeTrack(raw);
       if(!rank.id||seen.has(rank.id)||!Number.isSafeInteger(rank.plays)||rank.plays<0||rank.plays>previous)fail('invalid_stream_order');
       previous=rank.plays;seen.add(rank.id);
-      let k;try{k=songKey(rank);}catch{continue;}
+      let k;try{k=songKey(rank);}catch{k=null;}
+      const direct=[...pending].filter(([,track])=>(rank.spotifyIds||[]).some(id=>track.uri==='spotify:track:'+id||track.actualUri==='spotify:track:'+id)||rank.isrc&&track.external_ids?.isrc&&clean(rank.isrc)===clean(track.external_ids.isrc));
+      if(direct.length>1)fail('ambiguous_recording_identity');
+      if(direct.length===1)k=direct[0][0];
       if(!pending.has(k))continue;
       counts.set(k,rank.plays);pending.delete(k);
     }
@@ -128,6 +131,13 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
     if(!target){
       await store.put(key+'status',{...status,state:'planning'});
       let entries=before.tracks.slice(),added=0,removed=0;
+      const versions=await store.get(key+'versions')||{};
+      // Preserve the owner's curated recording IDs, including a provisional
+      // song that leaves in 2026 and qualifies again in a later year.
+      for(const t of before.tracks){
+        const k=songKey(t);
+        if(!versions[k])versions[k]={uri:t.uri,title:t.name,albumId:t.album?.id||null,durationMs:t.duration_ms||null,explicit:t.explicit??null,uncensoredPolicy:0};
+      }
       if(cycle!=='initial'){
         const year=Number(cycle.slice(5)),first=year===FIRST_YEAR;
         const history=[];
@@ -137,7 +147,8 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
         entries=kept.slice();removed=before.tracks.length-kept.length;
         const used=new Set(entries.map(t=>t.uri)),cache=new Map();
         // Read existing approved version pins, but never write into Top 101 state.
-        const prior=await loadVersionPins(store,missing);
+        const prior=missing.length?await loadVersionPins(store,missing):{};
+        for(const rank of missing)if(versions[songKey(rank)])prior[rank.id]=versions[songKey(rank)];
         for(const rank of missing){
           const base=await resolveAlbumTrack(rank,before,access,used,prior,cache,{});
           const audit=base?await auditExplicit(rank,base,before,access,used,prior?.[rank.id],cache):null;
@@ -145,6 +156,7 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
           const track=await spotify(access,'/tracks/'+audit.uri.slice(14));
           if(track.is_playable===false||track.restrictions?.reason||songKey(track)!==songKey(rank))fail('annual_recording_mismatch');
           used.add(audit.uri);entries.push({...track,uri:audit.uri});added++;
+          versions[songKey(rank)]={uri:audit.uri,title:track.name,albumId:track.album?.id||null,durationMs:track.duration_ms||null,explicit:track.explicit??null,uncensoredPolicy:audit.checked?2:0};
         }
       }
       const ranked=await lifetimeCounts({entries,userId,endMs:now});
@@ -153,6 +165,7 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
       if(new Set(desired).size!==desired.length||!desired.length)fail('duplicate_target_song');
       target={cycle,desired,expected:before.uris.slice(),snapshot:before.snapshot,added,removed,writes:0,pending:null};
       // Save a recoverable backup before any mutation.
+      await store.put(key+'versions',versions);
       await store.put(key+'backup',{uris:before.uris,snapshot:before.snapshot,cycle,created:now});
       await store.put(key+'target',target);
     }
@@ -194,7 +207,7 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
     const reason=String(e?.message||'');
     const transient=/http_(429|5\d\d)|stats\.fm returned (429|5\d\d)/.test(reason);
     const retries=(status.retries||0)+1;
-    const safe=/^(annual_[a-z_]+|[a-z_]+_playlist|missing_song_identity|duplicate_[a-z_]+|historical_membership_mismatch|unmatched_lifetime_songs|invalid_[a-z_]+|initial_membership_changed|reorder_[a-z_]+)$/.test(reason)?reason:safeSyncError(e);
+    const safe=/^(annual_[a-z_]+|[a-z_]+_playlist|missing_song_identity|duplicate_[a-z_]+|historical_membership_mismatch|unmatched_lifetime_songs|invalid_[a-z_]+|initial_membership_changed|ambiguous_recording_identity|reorder_[a-z_]+)$/.test(reason)?reason:safeSyncError(e);
     await store.put(key+'status',{...status,state:transient&&retries<=8?'syncing':'needs_review',reason:safe,retries,retryAt:transient?Date.now()+Math.max(60000*retries,(e.retryAfter||0)*1000):0});
   }
   return annualStatus(store);
