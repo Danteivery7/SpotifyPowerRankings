@@ -1,0 +1,105 @@
+name: Verify annual Top 10 playlist
+on:
+  push:
+    branches: [main, annual-top10-playlist]
+    paths:
+      - 'worker/annual-top10.mjs'
+      - 'worker/top101-worker.mjs'
+      - 'wrangler.top101.jsonc'
+      - '.github/workflows/verify-annual-top10.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: annual-top10-verification
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test calendar, membership and safe reorder
+        run: |
+          node --check worker/top101-worker.mjs
+          node --check worker/annual-top10.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {ANNUAL_PLAYLIST, ANNUAL_PATH, annualStep, cycleDue, membership, nextOperation, songKey, yearBounds} from './worker/annual-top10.mjs';
+          const make=(n,name)=>({uri:'spotify:track:'+String(n).padStart(22,'0'),name,artists:[{name:'Artist'}],album:{id:'album',name:'Original Album'},duration_ms:200000,explicit:true});
+          const [a,b,c,d]=[make(1,'A'),make(2,'B'),make(3,'C'),make(4,'D')];
+          assert.equal(ANNUAL_PLAYLIST,'5uJTSGX8zEeK7I4v2u1jbJ');
+          assert.equal(songKey({...a,name:'A - Clean Version'}),songKey(a));
+          assert.equal(yearBounds(2026).endMs,Date.parse('2027-01-01T05:00:00Z'));
+          assert.equal(cycleDue(Date.parse('2026-12-23T06:00:00Z'),{}),'initial');
+          assert.equal(cycleDue(Date.parse('2026-12-23T06:00:00Z'),{initialVerified:true}),null);
+          assert.equal(cycleDue(Date.parse('2027-01-01T14:04:59Z'),{initialVerified:true}),null);
+          assert.equal(cycleDue(Date.parse('2027-01-01T14:05:00Z'),{initialVerified:true}),'year-2026');
+          assert.equal(cycleDue(Date.parse('2027-01-01T14:05:00Z'),{initialVerified:true,lastYear:2026}),null);
+          assert.equal(cycleDue(Date.parse('2028-01-01T14:05:00Z'),{initialVerified:true,lastYear:2026}),'year-2027');
+          const final=membership([a,b,c],[a],[b,d],true);
+          assert.deepEqual(final.kept,[a,b]);assert.deepEqual(final.missing,[d]);
+          assert.throws(()=>membership([b],[a],[b,d],true),/historical_membership_mismatch/);
+          assert.deepEqual(membership([a,b,c],[],[a,d],false).kept,[a,b,c]);
+          assert.deepEqual(membership([a,b,c],[],[a,d],false).missing,[d]);
+          let working=[a.uri,b.uri,c.uri],wanted=[d.uri,b.uri,a.uri];
+          for(let i=0;i<8;i++){const op=nextOperation(working,wanted);if(!op)break;working=op.after;}
+          assert.deepEqual(working,wanted);
+          const data=new Map([['auth',{account:'owner',refresh:'mock'}]]);
+          const store={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>{data.delete(k);}};
+          let list=[a,b,c],snapshot=0,writes=0;
+          const meta=()=>({id:ANNUAL_PLAYLIST,owner:{id:'owner'},public:true,name:'Test',snapshot_id:String(snapshot)});
+          const spotify=async(access,path,method='GET',body)=>{
+            assert.ok(path.startsWith(ANNUAL_PATH));
+            if(method==='GET')return meta();
+            assert.equal(method,'PUT');assert.equal(body.snapshot_id,String(snapshot));
+            assert.ok(!body.uris,'No full replacement on initial sort');
+            list.splice(body.insert_before,0,...list.splice(body.range_start,body.range_length));
+            writes++;snapshot++;return {snapshot_id:String(snapshot)};
+          };
+          const readPlaylist=async()=>({tracks:structuredClone(list),uris:list.map(x=>x.uri),owner:'owner',snapshot:String(snapshot)});
+          globalThis.fetch=async()=>Response.json({items:[{track:{id:'2',name:'B',artists:b.artists},streams:100},{track:{id:'3',name:'C',artists:c.artists},streams:50},{track:{id:'1',name:'A',artists:a.artists},streams:25}]});
+          const args={store,now:Date.parse('2026-12-23T06:00:00Z'),userId:'mock',token:async()=>({access_token:'mock'}),spotify,readPlaylist,safeSyncError:e=>e.message};
+          for(let i=0;i<8;i++){
+            const result=await annualStep(args);
+            if(result.state==='verified')break;
+            const status=data.get('annualTop10:status');
+            if(status?.state==='needs_review')throw Error(status.reason);
+            if(status){status.retryAt=0;data.set('annualTop10:status',status);}
+          }
+          assert.deepEqual(list.map(t=>t.uri),[b.uri,c.uri,a.uri]);
+          assert.equal(data.get('annualTop10:status').state,'verified');
+          assert.equal(data.get('annualTop10:status').added,0);
+          assert.equal(data.get('annualTop10:status').removed,0);
+          assert.equal(data.get('annualTop10:control').initialVerified,true);
+          assert.ok(writes>0);
+          await annualStep(args);assert.equal(data.get('annualTop10:control').initialVerified,true);
+          console.log('Calendar, union, reorder, verified initial sort and no-repeat tests passed.');
+          JS
+  live:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Verify deployed annual playlist against actual Spotify readback
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request,sys
+          url='https://spotifypowerrankings.danteivery88.workers.dev/spotify/annual-status'
+          for _ in range(150):
+              try:
+                  req=urllib.request.Request(url,headers={'Accept':'application/json','Cache-Control':'no-cache','User-Agent':'Mozilla/5.0'})
+                  with urllib.request.urlopen(req,timeout=12) as response:
+                      data=json.load(response)
+                  print(json.dumps(data),flush=True)
+                  if data.get('version')=='annual-top10-v1' and data.get('playlistId')=='5uJTSGX8zEeK7I4v2u1jbJ':
+                      if data.get('state')=='verified' and data.get('initialVerified') and data.get('playlistCount') and data.get('lastVerifiedAt'):
+                          print('Verified actual Spotify playlist readback; one-time sort complete.',flush=True)
+                          sys.exit(0)
+                      if data.get('state')=='needs_review':
+                          sys.exit('Annual sync stopped safely: '+str(data.get('reason')))
+              except Exception as exc:
+                  print('Status unavailable: '+type(exc).__name__+' '+str(exc)[:120],flush=True)
+              time.sleep(5)
+          sys.exit('Live annual verification not established.')
+          PY
