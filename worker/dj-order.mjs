@@ -8,6 +8,12 @@ const record = f => ({tempo:f.tempo,key:keyOK(f.key)?f.key:null,mode:modeOK(f.mo
 const idFromHref = href => /^https:\/\/open\.spotify\.com\/track\/([A-Za-z0-9]{22})(?:[/?#].*)?$/.exec(href||'')?.[1];
 const recco = 'https://api.reccobeats.com/v1/audio-features';
 const cachePrefix='annualTop10:audio:v1:';
+// Independently corroborated song metadata for exact Spotify recordings missing
+// from ReccoBeats. Energy remains unknown rather than being invented.
+const verifiedFallbacks={
+  '4MHbB0NZnCxCzlhEjPk7A0':{tempo:132,key:5,mode:0,energy:null,source:'https://songbpm.com/@joyner-lucas/gta-6-ihy3z',corroboration:'https://akorlab.com/en/chords/joyner-lucas/gta-6'},
+  '5eCkYLL4aPhEk7wRlOMbpK':{tempo:137,key:1,mode:0,energy:null,source:'https://songbpm.com/@joyner-lucas/monsters-fh2s4',corroboration:'https://www.beatport.com/track/monsters/24439749'}
+};
 const minor=[5,12,7,2,9,4,11,6,1,8,3,10];
 const major=[8,3,10,5,12,7,2,9,4,11,6,1];
 export function camelot(f){return keyOK(f.key)&&modeOK(f.mode)?{n:(f.mode===1?major:minor)[f.key],letter:f.mode===1?'B':'A'}:null;}
@@ -70,7 +76,7 @@ export async function loadDJFeatures(entries,store,fetcher=fetch){
   for(const t of entries){
     const id=idOf(t.uri);if(!id)throw Error('invalid_dj_track_id');
     const saved=await store.get(cachePrefix+id);
-    if(valid(saved))records.set(id,saved);else missing.push(t);
+    if(valid(saved))records.set(id,saved);else if(verifiedFallbacks[id]){const f=verifiedFallbacks[id];records.set(id,f);await store.put(cachePrefix+id,f);}else missing.push(t);
   }
   for(let i=0;i<missing.length;i+=20){
     const chunk=missing.slice(i,i+20), ids=chunk.map(t=>idOf(t.uri));
