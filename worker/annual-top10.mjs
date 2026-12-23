@@ -1,10 +1,11 @@
 // Fixed owner-authorized yearly collection. Never writes to the Top 101 playlist.
 // All persistent state is namespaced, and the initial sort never changes membership.
-import { loadTop101, normalizeTrack } from '../assets/top101-ranking.mjs';
+import { loadTop101 } from '../assets/top101-ranking.mjs';
+import { djOrder, loadDJFeatures } from './dj-order.mjs';
 
 export const ANNUAL_PLAYLIST = '5uJTSGX8zEeK7I4v2u1jbJ';
 export const ANNUAL_PATH = '/playlists/' + ANNUAL_PLAYLIST;
-export const ANNUAL_VERSION = 'annual-top10-v1';
+export const ANNUAL_VERSION = 'annual-top10-dj-v2';
 const START = Date.parse('2020-11-01T00:00:00-04:00');
 const FIRST_YEAR = 2026;
 const key = 'annualTop10:';
@@ -34,7 +35,7 @@ export function cycleDue(now,control={}){
     const next=Math.max(FIRST_YEAR,(control.lastYear??FIRST_YEAR-1)+1);
     return next<year?'year-'+next:null;
   }
-  return !control.initialVerified&&year<=FIRST_YEAR?'initial':null;
+  return !control.djVerified&&year<=FIRST_YEAR?'initial':null;
 }
 // Annual qualification is a union, not ten new tracks per year.
 // Only the first reconciliation can delete provisional 2026-only tracks.
@@ -65,40 +66,11 @@ export function nextOperation(existing,desired){
   if(!eq(existing,desired))fail('reorder_plan_mismatch');
   return null;
 }
-async function lifetimeCounts({entries,userId,endMs,fetcher=fetch}){
-  // Match by the same recording/song identity, not public Spotify popularity.
-  // stats.fm returns cumulative COUNT order. The highest matching source row
-  // is used, as in the existing Top 101 ranking; never sum duplicate editions.
-  const pending=new Map(entries.map(t=>[songKey(t),t])), counts=new Map(), seen=new Set();
-  if(pending.size!==entries.length)fail('duplicate_target_song');
-  let offset=0,previous=Infinity;
-  for(let page=0;page<200&&pending.size;page++){
-    const params=new URLSearchParams({after:String(START),before:String(endMs),orderBy:'COUNT',offset:String(offset),limit:'50'});
-    const resp=await fetcher('https://api.stats.fm/api/v1/users/'+encodeURIComponent(userId)+'/top/tracks?'+params,{headers:{Accept:'application/json'}});
-    if(!resp.ok)fail('stats.fm returned '+resp.status);
-    const payload=await resp.json();
-    if(!Array.isArray(payload.items)||payload.items.length>50)fail('invalid_stats_page');
-    for(const raw of payload.items){
-      const rank=normalizeTrack(raw);
-      if(!rank.id||seen.has(rank.id)||!Number.isSafeInteger(rank.plays)||rank.plays<0||rank.plays>previous)fail('invalid_stream_order');
-      previous=rank.plays;seen.add(rank.id);
-      let k;try{k=songKey(rank);}catch{k=null;}
-      const direct=[...pending].filter(([,track])=>(rank.spotifyIds||[]).some(id=>track.uri==='spotify:track:'+id||track.actualUri==='spotify:track:'+id)||rank.isrc&&track.external_ids?.isrc&&clean(rank.isrc)===clean(track.external_ids.isrc));
-      if(direct.length>1)fail('ambiguous_recording_identity');
-      if(direct.length===1)k=direct[0][0];
-      if(!pending.has(k))continue;
-      counts.set(k,rank.plays);pending.delete(k);
-    }
-    offset+=payload.items.length;if(!payload.items.length)break;
-  }
-  if(pending.size)fail('unmatched_lifetime_songs');
-  return entries.map((t,i)=>({uri:t.uri,plays:counts.get(songKey(t)),i})).sort((a,b)=>b.plays-a.plays||a.i-b.i);
-}
 async function yearly(userId,year){
   return loadTop101({userId,...yearBounds(year),n:10});
 }
 function publicSummary(status,control){
-  return {version:ANNUAL_VERSION,playlistId:ANNUAL_PLAYLIST,playlistName:status?.publicName??null,state:status?.state||'not_started',cycle:status?.cycle??null,reason:status?.reason??null,playlistCount:status?.playlistCount??null,added:status?.added??null,removed:status?.removed??null,writes:status?.writes??0,initialVerified:!!control?.initialVerified,lastAnnualYear:control?.lastYear??null,lastVerifiedAt:status?.lastVerifiedAt??null};
+  return {version:ANNUAL_VERSION,playlistId:ANNUAL_PLAYLIST,playlistName:status?.publicName??null,orderMode:'bpm-key',tempoMatched:status?.tempoMatched??null,missingTempo:status?.missingTempo||[],state:status?.state||'not_started',cycle:status?.cycle??null,reason:status?.reason??null,playlistCount:status?.playlistCount??null,added:status?.added??null,removed:status?.removed??null,writes:status?.writes??0,initialVerified:!!control?.djVerified,lastAnnualYear:control?.lastYear??null,lastVerifiedAt:status?.lastVerifiedAt??null};
 }
 export async function annualStatus(store){
   return publicSummary(await store.get(key+'status'),await store.get(key+'control'));
@@ -109,12 +81,19 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
   if(!cycle)return annualStatus(store);
   let status=await store.get(key+'status')||{};
   let target=await store.get(key+'target');
+  // Migrate the prior stream-count plan only if no mutation is outstanding.
+  // Never discard an uncertain Spotify write. The v1 failure was before planning a target.
+  if(status.version!==ANNUAL_VERSION){
+    if(target?.pending){await store.put(key+'status',{...status,state:'needs_review',reason:'annual_unconfirmed_prior_write',version:ANNUAL_VERSION});return annualStatus(store);}
+    if(target){await store.delete(key+'target');target=null;}
+    status={cycle,state:'queued',writes:0,version:ANNUAL_VERSION};
+  }
   if(status.cycle===cycle&&(status.state==='needs_review'||status.retryAt>now))return annualStatus(store);
   if(target&&target.cycle!==cycle){
     await store.put(key+'status',{...status,state:'needs_review',reason:'unfinished_prior_cycle'});
     return annualStatus(store);
   }
-  if(status.cycle!==cycle)status={cycle,state:'queued',writes:0};
+  if(status.cycle!==cycle)status={cycle,state:'queued',writes:0,version:ANNUAL_VERSION};
   const auth=await store.get('auth');
   if(!auth){await store.put(key+'status',{...status,state:'needs_review',reason:'spotify_not_connected'});return annualStatus(store);}
   try{
@@ -159,11 +138,13 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
           versions[songKey(rank)]={uri:audit.uri,title:track.name,albumId:track.album?.id||null,durationMs:track.duration_ms||null,explicit:track.explicit??null,uncensoredPolicy:audit.checked?2:0};
         }
       }
-      const ranked=await lifetimeCounts({entries,userId,endMs:now});
+      const features=await loadDJFeatures(entries,store);
+      const ranked=djOrder(features);
+      status.tempoMatched=features.length;status.missingTempo=[];
       const desired=ranked.map(x=>x.uri);
       if(cycle==='initial'&&(desired.length!==before.uris.length||desired.some(x=>!before.uris.includes(x))))fail('initial_membership_changed');
       if(new Set(desired).size!==desired.length||!desired.length)fail('duplicate_target_song');
-      target={cycle,desired,expected:before.uris.slice(),snapshot:before.snapshot,added,removed,writes:0,pending:null};
+      target={cycle,orderMode:'bpm-key',tempoMatched:ranked.length,desired,expected:before.uris.slice(),snapshot:before.snapshot,added,removed,writes:0,pending:null};
       // Save a recoverable backup before any mutation.
       await store.put(key+'versions',versions);
       await store.put(key+'backup',{uris:before.uris,snapshot:before.snapshot,cycle,created:now});
@@ -181,8 +162,8 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
     if(!eq(before.uris,target.expected)||before.snapshot!==target.snapshot)fail('annual_concurrent_change');
     if(eq(before.uris,target.desired)){
       const lastVerifiedAt=new Date(now).toISOString();
-      const next={...control,initialVerified:true,...(cycle==='initial'?{}:{lastYear:Number(cycle.slice(5))})};
-      await store.put(key+'status',{...status,state:'verified',reason:null,retryAt:0,retries:0,playlistCount:before.uris.length,added:target.added,removed:target.removed,writes:target.writes,lastVerifiedAt});
+      const next={...control,initialVerified:true,djVerified:true,...(cycle==='initial'?{}:{lastYear:Number(cycle.slice(5))})};
+      await store.put(key+'status',{...status,state:'verified',reason:null,retryAt:0,retries:0,tempoMatched:target.tempoMatched,playlistCount:before.uris.length,added:target.added,removed:target.removed,writes:target.writes,lastVerifiedAt});
       await store.put(key+'control',next);
       await store.delete(key+'target');
       return annualStatus(store);
@@ -207,8 +188,8 @@ export async function annualStep({store,now=Date.now(),userId,token,spotify,read
     const reason=String(e?.message||'');
     const transient=/http_(429|5\d\d)|stats\.fm returned (429|5\d\d)/.test(reason);
     const retries=(status.retries||0)+1;
-    const safe=/^(annual_[a-z_]+|[a-z_]+_playlist|missing_song_identity|duplicate_[a-z_]+|historical_membership_mismatch|unmatched_lifetime_songs|invalid_[a-z_]+|initial_membership_changed|ambiguous_recording_identity|reorder_[a-z_]+)$/.test(reason)?reason:safeSyncError(e);
-    await store.put(key+'status',{...status,state:transient&&retries<=8?'syncing':'needs_review',reason:safe,retries,retryAt:transient?Date.now()+Math.max(60000*retries,(e.retryAfter||0)*1000):0});
+    const safe=/^(missing_verified_bpm|invalid_tempo_response|invalid_dj_[a-z_]+|tempo_http_\d{3}|annual_[a-z_]+|[a-z_]+_playlist|missing_song_identity|duplicate_[a-z_]+|historical_membership_mismatch|unmatched_lifetime_songs|invalid_[a-z_]+|initial_membership_changed|ambiguous_recording_identity|reorder_[a-z_]+)$/.test(reason)?reason:safeSyncError(e);
+    await store.put(key+'status',{...status,state:transient&&retries<=8?'syncing':'needs_review',reason:safe,missingTempo:e.missing||status.missingTempo||[],retries,retryAt:transient?Date.now()+Math.max(60000*retries,(e.retryAfter||0)*1000):0});
   }
   return annualStatus(store);
 }
