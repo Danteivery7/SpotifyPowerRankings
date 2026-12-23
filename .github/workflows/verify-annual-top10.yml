@@ -101,11 +101,11 @@ jobs:
                   with urllib.request.urlopen(req,timeout=12) as response:
                       data=json.load(response)
                   print(json.dumps(data),flush=True)
-                  if data.get('version')=='annual-top10-dj-v2' and data.get('playlistId')=='5uJTSGX8zEeK7I4v2u1jbJ':
+                  if data.get('version')=='annual-top10-dj-v3' and data.get('playlistId')=='5uJTSGX8zEeK7I4v2u1jbJ':
                       if data.get('state')=='verified' and data.get('initialVerified') and data.get('playlistCount') and data.get('tempoMatched')==data.get('playlistCount') and data.get('lastVerifiedAt'):
                           print('Verified actual Spotify playlist readback; one-time sort complete.',flush=True)
                           sys.exit(0)
-                      if data.get('state')=='needs_review':
+                      if data.get('state')=='needs_review' and data.get('reason') not in ('missing_verified_bpm','unmatched_lifetime_songs'):
                           sys.exit('Annual sync stopped safely: '+str(data.get('reason')))
               except Exception as exc:
                   print('Status unavailable: '+type(exc).__name__+' '+str(exc)[:120],flush=True)
