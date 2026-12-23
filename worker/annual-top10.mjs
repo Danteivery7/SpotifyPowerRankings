@@ -5,7 +5,7 @@ import { djOrder, loadDJFeatures } from './dj-order.mjs';
 
 export const ANNUAL_PLAYLIST = '5uJTSGX8zEeK7I4v2u1jbJ';
 export const ANNUAL_PATH = '/playlists/' + ANNUAL_PLAYLIST;
-export const ANNUAL_VERSION = 'annual-top10-dj-v2';
+export const ANNUAL_VERSION = 'annual-top10-dj-v3';
 const START = Date.parse('2020-11-01T00:00:00-04:00');
 const FIRST_YEAR = 2026;
 const key = 'annualTop10:';
