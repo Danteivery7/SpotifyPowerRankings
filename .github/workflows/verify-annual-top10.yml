@@ -1,9 +1,10 @@
 name: Verify annual Top 10 playlist
 on:
   push:
-    branches: [main, annual-top10-playlist]
+    branches: [main, annual-dj-order]
     paths:
       - 'worker/annual-top10.mjs'
+      - 'worker/dj-order.mjs'
       - 'worker/top101-worker.mjs'
       - 'wrangler.top101.jsonc'
       - '.github/workflows/verify-annual-top10.yml'
@@ -22,20 +23,22 @@ jobs:
         run: |
           node --check worker/top101-worker.mjs
           node --check worker/annual-top10.mjs
+          node --check worker/dj-order.mjs
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {ANNUAL_PLAYLIST, ANNUAL_PATH, annualStep, cycleDue, membership, nextOperation, songKey, yearBounds} from './worker/annual-top10.mjs';
+          import {djOrder,transitionCost,camelot,loadDJFeatures} from './worker/dj-order.mjs';
           const make=(n,name)=>({uri:'spotify:track:'+String(n).padStart(22,'0'),name,artists:[{name:'Artist'}],album:{id:'album',name:'Original Album'},duration_ms:200000,explicit:true});
           const [a,b,c,d]=[make(1,'A'),make(2,'B'),make(3,'C'),make(4,'D')];
           assert.equal(ANNUAL_PLAYLIST,'5uJTSGX8zEeK7I4v2u1jbJ');
           assert.equal(songKey({...a,name:'A - Clean Version'}),songKey(a));
           assert.equal(yearBounds(2026).endMs,Date.parse('2027-01-01T05:00:00Z'));
           assert.equal(cycleDue(Date.parse('2026-12-23T06:00:00Z'),{}),'initial');
-          assert.equal(cycleDue(Date.parse('2026-12-23T06:00:00Z'),{initialVerified:true}),null);
-          assert.equal(cycleDue(Date.parse('2027-01-01T14:04:59Z'),{initialVerified:true}),null);
-          assert.equal(cycleDue(Date.parse('2027-01-01T14:05:00Z'),{initialVerified:true}),'year-2026');
-          assert.equal(cycleDue(Date.parse('2027-01-01T14:05:00Z'),{initialVerified:true,lastYear:2026}),null);
-          assert.equal(cycleDue(Date.parse('2028-01-01T14:05:00Z'),{initialVerified:true,lastYear:2026}),'year-2027');
+          assert.equal(cycleDue(Date.parse('2026-12-23T06:00:00Z'),{djVerified:true}),null);
+          assert.equal(cycleDue(Date.parse('2027-01-01T14:04:59Z'),{djVerified:true}),null);
+          assert.equal(cycleDue(Date.parse('2027-01-01T14:05:00Z'),{djVerified:true}),'year-2026');
+          assert.equal(cycleDue(Date.parse('2027-01-01T14:05:00Z'),{djVerified:true,lastYear:2026}),null);
+          assert.equal(cycleDue(Date.parse('2028-01-01T14:05:00Z'),{djVerified:true,lastYear:2026}),'year-2027');
           const final=membership([a,b,c],[a],[b,d],true);
           assert.deepEqual(final.kept,[a,b]);assert.deepEqual(final.missing,[d]);
           assert.throws(()=>membership([b],[a],[b,d],true),/historical_membership_mismatch/);
@@ -57,7 +60,11 @@ jobs:
             writes++;snapshot++;return {snapshot_id:String(snapshot)};
           };
           const readPlaylist=async()=>({tracks:structuredClone(list),uris:list.map(x=>x.uri),owner:'owner',snapshot:String(snapshot)});
-          globalThis.fetch=async()=>Response.json({items:[{track:{id:'2',name:'B',artists:b.artists},streams:100},{track:{id:'3',name:'C',artists:c.artists},streams:50},{track:{id:'1',name:'A',artists:a.artists},streams:25}]});
+          const features=[{uri:a.uri,tempo:125,key:0,mode:1,energy:0.7},{uri:b.uri,tempo:80,key:9,mode:0,energy:0.3},{uri:c.uri,tempo:160,key:9,mode:0,energy:0.5}];
+          assert.ok(transitionCost(features[1],features[2])<transitionCost(features[1],features[0]));
+          assert.deepEqual(camelot(features[0]),{n:8,letter:'B'});
+          const expected=djOrder(features).map(t=>t.uri);
+          globalThis.fetch=async url=>{assert.ok(url.startsWith('https://api.reccobeats.com/v1/audio-features?'));return Response.json({content:features.map(t=>({...t,href:'https://open.spotify.com/track/'+t.uri.slice(14)}))});};
           const args={store,now:Date.parse('2026-12-23T06:00:00Z'),userId:'mock',token:async()=>({access_token:'mock'}),spotify,readPlaylist,safeSyncError:e=>e.message};
           for(let i=0;i<8;i++){
             const result=await annualStep(args);
@@ -66,12 +73,14 @@ jobs:
             if(status?.state==='needs_review')throw Error(status.reason);
             if(status){status.retryAt=0;data.set('annualTop10:status',status);}
           }
-          assert.deepEqual(list.map(t=>t.uri),[b.uri,c.uri,a.uri]);
+          assert.deepEqual(list.map(t=>t.uri),expected);
+          assert.equal(data.get('annualTop10:status').tempoMatched,3);
           assert.equal(data.get('annualTop10:status').state,'verified');
           assert.equal(data.get('annualTop10:status').added,0);
           assert.equal(data.get('annualTop10:status').removed,0);
           assert.equal(data.get('annualTop10:control').initialVerified,true);
-          assert.ok(writes>0);
+          assert.equal(new Set(list.map(t=>t.uri)).size,3);
+          assert.ok(transitionCost(features[1],features[2])<5);
           await annualStep(args);assert.equal(data.get('annualTop10:control').initialVerified,true);
           console.log('Calendar, union, reorder, verified initial sort and no-repeat tests passed.');
           JS
@@ -92,8 +101,8 @@ jobs:
                   with urllib.request.urlopen(req,timeout=12) as response:
                       data=json.load(response)
                   print(json.dumps(data),flush=True)
-                  if data.get('version')=='annual-top10-v1' and data.get('playlistId')=='5uJTSGX8zEeK7I4v2u1jbJ':
-                      if data.get('state')=='verified' and data.get('initialVerified') and data.get('playlistCount') and data.get('lastVerifiedAt'):
+                  if data.get('version')=='annual-top10-dj-v2' and data.get('playlistId')=='5uJTSGX8zEeK7I4v2u1jbJ':
+                      if data.get('state')=='verified' and data.get('initialVerified') and data.get('playlistCount') and data.get('tempoMatched')==data.get('playlistCount') and data.get('lastVerifiedAt'):
                           print('Verified actual Spotify playlist readback; one-time sort complete.',flush=True)
                           sys.exit(0)
                       if data.get('state')=='needs_review':
